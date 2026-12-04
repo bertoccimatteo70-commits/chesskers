@@ -1,0 +1,33 @@
+Chesskers
+Copyright (C) 2026 the Chesskers authors
+
+This program is free software: you can redistribute it and/or modify it under
+the terms of the GNU General Public License as published by the Free Software
+Foundation, either version 3 of the License, or (at your option) any later
+version.
+
+This program is distributed in the hope that it will be useful, but WITHOUT
+ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS
+FOR A PARTICULAR PURPOSE. See the GNU General Public License for more details.
+
+You should have received a copy of the GNU General Public License along with
+this program. If not, see <https://www.gnu.org/licenses/>.
+
+The full text of the GNU General Public License, version 3, is published at
+<https://www.gnu.org/licenses/gpl-3.0.txt> and is incorporated here by
+reference.
+
+Bundled components
+------------------
+
+Chesskers ships the Stockfish 19 engine compiled to WebAssembly (the
+`stockfish` npm package by nmrugg, https://github.com/nmrugg/stockfish.js),
+which is licensed under the GNU General Public License version 3. The engine
+binary is copied from `node_modules/stockfish/bin` into `public/engine` by
+`scripts/sync-engine.mjs` at build time and is not stored in this repository.
+
+chess.js (https://github.com/jhlywa/chess.js) is distributed under the
+BSD 2-Clause licence.
+
+All artwork in this repository (piece sets, icons, bot avatars, interface) was
+created for this project.
