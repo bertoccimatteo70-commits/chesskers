@@ -1,0 +1,37 @@
+{
+  "name": "chesskers",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "license": "GPL-3.0-or-later",
+  "scripts": {
+    "dev": "node scripts/sync-engine.mjs && vite --host 0.0.0.0",
+    "build": "node scripts/sync-engine.mjs && vite build",
+    "start": "node scripts/start.mjs",
+    "start:debug": "CHESSKERS_DIR=dist-debug node scripts/start.mjs",
+    "serve": "node scripts/serve.mjs",
+    "build:debug": "node scripts/sync-engine.mjs && vite build --mode development --minify false --outDir dist-debug",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "engine:sync": "node scripts/sync-engine.mjs",
+    "bots:strength": "node scripts/bot-strength.mjs"
+  },
+  "dependencies": {
+    "@fontsource-variable/dm-sans": "^5.2.8",
+    "@fontsource-variable/lora": "^5.2.8",
+    "chess.js": "1.4.0",
+    "lucide-react": "^1.60.0",
+    "react": "^19.2.0",
+    "react-dom": "^19.2.0",
+    "stockfish": "19.0.1"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.11",
+    "@types/react": "^19.2.0",
+    "@types/react-dom": "^19.2.0",
+    "@vitejs/plugin-react": "^6.1.0",
+    "typescript": "^5.9.0",
+    "vite": "^8.3.0",
+    "vitest": "^4.0.0"
+  }
+}
