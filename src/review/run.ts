@@ -39,6 +39,13 @@ export type ReviewMove = {
   drop: number
   bestSan: string | null
   bestLine: string[]
+  /** Best line in SAN, ready to read without a board. */
+  bestLineSan: string[]
+  /** Evaluation before and after the move, human point of view, centipawns. */
+  cpBefore: number
+  cpAfter: number
+  /** Centipawns thrown away by the played move. */
+  lossCp: number
   sacrifice: boolean
 }
 
@@ -53,6 +60,9 @@ export type Review = {
   total: number
   preset: BudgetPreset
   engineVersion: string
+  /** Depth and per-position budget actually used for the full review. */
+  depth: number
+  movetime: number
   createdAt: number
   elapsedMs: number
 }
@@ -254,6 +264,15 @@ export async function runReview(
       sacrifice,
       book: isBookMove(game.sans.slice(0, ply + 1)),
     })
+    const lineBoard = new Chess(game.fens[ply])
+    const bestLineSan: string[] = []
+    for (const uci of (best?.pv ?? []).slice(0, 6)) {
+      const lineSan = sanFor(lineBoard, uci)
+      if (!lineSan) break
+      bestLineSan.push(lineSan)
+    }
+    const cpBefore = bestCp
+    const cpAfter = humanPov(afterEval, game.humanColor)
     const move: ReviewMove = {
       ply,
       san,
@@ -262,8 +281,12 @@ export async function runReview(
       winBefore,
       winAfter,
       drop: winBefore - winAfter,
-      bestSan: sanFor(new Chess(game.fens[ply]), before.bestMove ?? ''),
+      bestSan: bestLineSan[0] ?? sanFor(new Chess(game.fens[ply]), before.bestMove ?? ''),
       bestLine: best?.pv ?? [],
+      bestLineSan,
+      cpBefore,
+      cpAfter,
+      lossCp: Math.max(0, cpBefore - cpAfter),
       sacrifice,
     }
     counts[cls] += 1
@@ -289,6 +312,8 @@ export async function runReview(
     total,
     preset,
     engineVersion: engine.version,
+    depth,
+    movetime,
     createdAt: Date.now(),
     elapsedMs: Date.now() - started,
   }
