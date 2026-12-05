@@ -63,7 +63,7 @@ export const BOTS: Bot[] = [
   {
     id: 'zoe',
     name: 'Zoe',
-    rating: 900,
+    rating: 1100,
     country: '🇬🇷',
     style: 'gambler',
     voice: 'cocky',
@@ -73,7 +73,7 @@ export const BOTS: Bot[] = [
   {
     id: 'orazio',
     name: 'Orazio',
-    rating: 1075,
+    rating: 1400,
     country: '🇮🇹',
     style: 'solid',
     voice: 'grim',
@@ -83,7 +83,7 @@ export const BOTS: Bot[] = [
   {
     id: 'vera',
     name: 'Vera',
-    rating: 1250,
+    rating: 1600,
     country: '🇵🇱',
     style: 'positional',
     voice: 'kind',
@@ -93,7 +93,7 @@ export const BOTS: Bot[] = [
   {
     id: 'kaito',
     name: 'Kaito',
-    rating: 1425,
+    rating: 1850,
     country: '🇯🇵',
     style: 'tactical',
     voice: 'nerdy',
@@ -103,7 +103,7 @@ export const BOTS: Bot[] = [
   {
     id: 'elsa',
     name: 'Elsa',
-    rating: 1600,
+    rating: 2100,
     country: '🇸🇪',
     style: 'solid',
     voice: 'kind',
@@ -113,7 +113,7 @@ export const BOTS: Bot[] = [
   {
     id: 'marco',
     name: 'Marco',
-    rating: 1800,
+    rating: 2250,
     country: '🇮🇹',
     style: 'positional',
     voice: 'grim',
@@ -123,7 +123,7 @@ export const BOTS: Bot[] = [
   {
     id: 'iris',
     name: 'Iris',
-    rating: 2000,
+    rating: 2750,
     country: '🇳🇱',
     style: 'tactical',
     voice: 'nerdy',
@@ -133,7 +133,7 @@ export const BOTS: Bot[] = [
   {
     id: 'viktor',
     name: 'Viktor',
-    rating: 2200,
+    rating: 2900,
     country: '🇷🇺',
     title: 'IM',
     style: 'engine',
@@ -144,7 +144,7 @@ export const BOTS: Bot[] = [
   {
     id: 'ada',
     name: 'Ada',
-    rating: 2400,
+    rating: 3000,
     country: '🇬🇧',
     title: 'GM',
     style: 'engine',
