@@ -7,8 +7,9 @@ Questa è la **fetta giocabile v0.1.0**. Lezioni, puzzle, tornei, spettatori e c
 ## Cosa c'è dentro
 
 - **Scacchiera** responsive con trascinamento e tap-to-move, promozione (anche sotto-promozione), arrocco, en passant, stallo, ripetizione, regola delle 50 mosse e materiale insufficiente. Regole con [chess.js](https://github.com/jhlywa/chess.js).
-- **Dodici bot** da 400 a 3000, ognuno con nome, bandiera, stile, avatar generato, battute in italiano e inglese e una forza misurata (vedi sotto).
-- **Reazioni**: il bot commenta i tuoi errori e le tue trovate, barra di emoji rapide, badge in tempo reale sulla mossa appena giocata, barra di valutazione.
+- **Dodici bot** da 400 a 3400, ognuno con nome, codice paese, stile, avatar generato, battute in italiano e inglese e una forza misurata (vedi sotto).
+- **Quattro schermate separate**: la scala dei bot, la scheda dell'avversario prima di iniziare, il profilo con rating e bilancio, le impostazioni a schede. Niente pagina unica che mescola tutto.
+- **Reazioni**: il bot commenta i tuoi errori e le tue trovate, quattro frasi rapide al posto delle emoji, badge in tempo reale sulla mossa appena giocata, barra di valutazione.
 - **Revisione completa** dopo la partita: dieci classificazioni (Brillante, Grande, Migliore, Ottima, Buona, Teoria, Imprecisione, Errore, Errore grave, Occasione persa), precisione in percentuale, grafico della valutazione, mossa migliore suggerita con freccia sulla scacchiera, navigazione mossa per mossa con le frecce della tastiera.
 - **Budget di analisi esplicito**: Veloce (400 ms e profondità 16 per posizione, massimo 60 s) o Approfondita (1,2 s e profondità 20, massimo 180 s), con barra di avanzamento, tempo rimanente stimato, **Annulla** e ripresa dalla cache. Su dispositivi lenti l'analisi si riduce da sola.
 - **Salvataggio locale**: partite, revisioni, Elo e impostazioni restano sul dispositivo. Esportazione PGN. Cache delle valutazioni in IndexedDB.
@@ -44,6 +45,8 @@ Con `npm run dev` (o aggiungendo `?debug=1` all'indirizzo) compare **Impostazion
 
 `apk/chesskers-0.1.0.apk` è l'app compilata dal build web dentro un wrapper WebView minimo, firmata con una chiave di debug e senza permesso di rete: funziona offline come nel browser. Richiede Android 7.0 (API 24) o superiore e l'installazione da origini sconosciute.
 
+L'APK della release **v0.1.0** viene compilato da GitHub Actions (`.github/workflows/android-apk.yml`) e allegato alla pagina della release insieme al suo `sha256`: si scarica da là, senza passare da un link in chat. Il workflow parte quando la release viene pubblicata o a mano (`workflow_dispatch`) con il tag da compilare.
+
 Per ricostruirlo servono JDK 17 e gli Android SDK command line tools (`build-tools;34.0.0` e `platforms;android-34`):
 
 ```bash
@@ -70,26 +73,21 @@ npm run typecheck
 
 ## Forza reale dei bot
 
-Misura fatta con `npm run bots:strength`: 8 partite contro ciascuna delle quattro ancore (Stockfish 19 limitato con `UCI_Elo` 1350, 1800, 2250 e 2850, 60 ms per mossa), 32 partite per bot, stima Elo ai minimi quadrati sul punteggio.
+Misura fatta con `npm run bots:strength`. Tre ancore Stockfish 19 con `UCI_Elo` 1800, 2250 e 2850 giocano 12 partite per coppia; i cinque bot dubbi giocano contro le ancore e fra loro (16 partite per coppia, 20 fra Elsa e Marco, 18 fra Iris, Viktor e Ada); un unico fit Elo ai minimi quadrati mette tutto sulla stessa scala, con intervallo bootstrap al 95%. I bot usano il tempo che hanno nell'app (tetto 400 ms) e le partite che arrivano a 140 mosse vengono aggiudicate con una ricerca breve a piena forza invece di valere patta.
 
-Le ancore stanno nel range che `UCI_Elo` supporta davvero (il minimo è 1320: chiedere 1100 fa giocare 1320), giocano fra loro con le stesse opzioni per controllare che la scala regga, e le partite che arrivano a 200 mosse vengono aggiudicate con una ricerca breve invece di essere contate come patte.
+Le ancore misurate: **1800 → 1888**, **2250 → 2433**, **2850 → 2850** (quest'ultima è il punto fisso della scala).
 
-| Bot | Etichetta | Misurato | Δ | vs 1350 | vs 1800 | vs 2250 | vs 2850 |
-| --- | --- | --- | --- | --- | --- | --- | --- |
-| Pippo | 400 | ≤ 1000 | — | 0/8 | 0/8 | 0/8 | 0/8 |
-| Nina | 575 | ≤ 1000 | — | 0/8 | 0/8 | 0/8 | 0/8 |
-| Bruno | 750 | ≤ 1000 | — | 0/8 | 0/8 | 0/8 | 0/8 |
-| Zoe | 1100 | 1095 | −5 | 1,5/8 | 0/8 | 0/8 | 0/8 |
-| Orazio | 1400 | 1415 | +15 | 5/8 | 0/8 | 0/8 | 0/8 |
-| Vera | 1600 | 1575 | −25 | 7/8 | 1/8 | 0/8 | 1/8 |
-| Kaito | 1850 | 1840 | −10 | 7/8 | 4,5/8 | 1/8 | 0/8 |
-| Elsa | 2100 | 2185 | +85 | 8/8 | 7/8 | 3/8 | 4/8 |
-| Marco | 2250 | 2050 | −200 | 7,5/8 | 7,5/8 | 1/8 | 2/8 |
-| Iris | 2750 | 2750 | 0 | 8/8 | 8/8 | 7/8 | 3/8 |
-| Viktor | 2900 | 2930 | +30 | 8/8 | 8/8 | 6,5/8 | 5/8 |
-| Ada | 3000 | ≥ 2850 | — | 8/8 | 8/8 | 8/8 | 8/8 |
+| Bot | Etichetta | Intervallo 95% | Partite | Contro le ancore | Contro i bot |
+| --- | --- | --- | --- | --- | --- |
+| Elsa | 2385 | 1980–2520 | 52 | 2250: 8,5/16 · 1800: 10,5/16 | Marco: 7/20 |
+| Marco | 2465 | 2280–2600 | 52 | 1800: 16/16 · 2250: 8/16 | Elsa: 13/20 |
+| Iris | 2895 | 2690–3010 | 68 | 2250: 12/16 · 2850: 10/16 | Viktor: 3,5/18 · Ada: 1/18 |
+| Viktor | 3125 | 3050–3200 | 52 | 2850: 15/16 | Iris: 14,5/18 · Ada: 1/18 |
+| Ada | 3400 | ≥ 3400 | 52 | 2850: 16/16 | Iris: 17/18 · Viktor: 17/18 |
 
-**Come leggere la tabella.** Le etichette ora sono i valori misurati, arrotondati: prima erano stime di progetto e stavano 300-700 punti sotto. Con 32 partite per bot il margine è di circa ±150, quindi Elsa e Marco, che la misura mette vicini (2185 e 2050), restano nell'ordine del progetto (Marco sopra Elsa); Pippo, Nina e Bruno non hanno fatto punti nemmeno contro l'ancora più debole e restano sotto il fondo scala. Ada ha vinto tutte le partite, anche contro l'ancora da 2850: la sua etichetta è un valore convenzionale sopra il limite misurabile. Le ancore, misurate fra loro, coprono una scala un po' più stretta del nominale (vedi [DEBUG.md](DEBUG.md)), quindi i numeri vanno letti come livello, non come Elo certificato, e su un telefono lento la forza effettiva scende.
+Gli altri sette bot non erano in dubbio e mantengono le etichette della misura precedente: Pippo 400, Nina 575, Bruno 750, Zoe 1100, Orazio 1400, Vera 1600, Kaito 1850.
+
+**Come leggere la tabella.** Elsa e Marco erano gli unici due con l'ordine sospetto: la misura li mette a 80 punti di distanza con Marco davanti, cioè nello stesso ordine delle etichette, ma con intervalli che si sovrappongono — vanno letti come pari, non come una gerarchia certa. I tre sopra 2600 prima erano indistinguibili perché nessuna ancora arriva lassù: ora le partite dirette li separano (Iris → Viktor +230, Viktor → Ada +275, tutti intervalli disgiunti). Ada ha vinto tutte le partite anche contro Viktor, quindi 3400 è un limite inferiore: il fit si ferma lì e non sappiamo quanto sopra. I numeri sono un livello misurato a tempo ridotto su questa macchina, non un Elo certificato; su un telefono lento la forza effettiva scende.
 
 ## Dove sta cosa
 
@@ -104,7 +102,6 @@ src/theme/      temi scacchiera e set di pezzi
 src/app/        schermate, scacchiera, pezzi, barra di valutazione, pannello debug
 tests/          test Vitest
 scripts/        avvio, server statico, sincronizzazione motore, controllo forza bot
-android/        wrapper WebView e script di build dell'APK
 ```
 
 ## Dati e privacy
@@ -114,7 +111,7 @@ Le partite sono in `localStorage` (`chesskers.v1`), le valutazioni in IndexedDB 
 ## Limiti noti
 
 - Brillante e Grande sono euristiche, non una classificazione certificata.
-- La forza dei bot è misurata a tempo ridotto nella macchina di sviluppo: l'ordine è affidabile, i valori assoluti hanno un margine di circa ±150.
+- La forza dei bot è misurata a tempo ridotto nella macchina di sviluppo: l'ordine è affidabile, i valori assoluti no. Gli intervalli al 95% sono in [DEBUG.md](DEBUG.md).
 - Non c'è sincronizzazione fra dispositivi: cambiando browser o cancellando i dati le partite spariscono.
 - Il layout mobile è stato verificato per assenza di scorrimento orizzontale, non con un test su un telefono fisico.
 - Le partite non hanno orologio, per scelta di questa versione.
