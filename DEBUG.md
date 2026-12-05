@@ -8,19 +8,30 @@ Rapporto di debug della fetta giocabile: cosa è stato costruito, cosa è stato 
 - Browser di verifica: Chromium headless pilotato da Playwright.
 - Motore: `stockfish@19.0.1`, build `lite-single` (WASM), copiata da `node_modules/stockfish/bin` in `public/engine` da `scripts/sync-engine.mjs`.
 - Il motore WASM non parla UCI in Node: il controllo di forza usa la build ASM (`node node_modules/stockfish/bin/stockfish-19-asm.js`).
+- Per l'APK: JDK 17 Temurin e Android SDK command line tools (build-tools 34.0.0, platform android-34), senza Gradle.
 
 ## Build e avvio
 
 | Comando | Esito |
 | --- | --- |
-| `npm install` | ok (`package-lock.json` generato) |
+| `npm ci` | ok, versioni del `package-lock.json` |
 | `npx tsc --noEmit` | ok |
-| `npm test` | ok |
+| `npm test` | ok, 35 test in 6 file |
 | `npm run build` | ok, `dist/` 3,9 MB (motore WASM 1,8 MB incluso) |
 | `npm run build:debug` | ok, `dist-debug/` senza minificazione e con source map |
 | `node scripts/serve.mjs` | HTTP 200 su `/`, sul `.wasm` (`application/wasm`) e fallback SPA sulle rotte sconosciute |
+| `bash android/build-apk.sh` | ok, `apk/chesskers-0.1.0.apk` da 1,9 MB, firma e allineamento verificati |
 
 Il pannello **Impostazioni → Debug** mostra la trascrizione UCI, il FEN corrente e il PGN dell'ultima partita; è attivo con `npm run dev` o con `?debug=1`.
+
+## APK Android
+
+- Build senza Gradle: `aapt2` + `javac` + `d8` + `zipalign` + `apksigner` (JDK 17 Temurin, build-tools 34.0.0, platform android-34, tutti scaricati nella VM).
+- Contenuto controllato con `unzip -l`: `classes.dex`, `assets/www/index.html`, bundle JS/CSS, i 12 avatar e `engine/stockfish-19-lite-single.{js,wasm}`.
+- `aapt2 dump badging`: package `com.chesskers.app`, versionName 0.1.0, minSdk 24, targetSdk 34, activity di lancio presente.
+- `zipalign -c -v 4` e `apksigner verify --print-certs`: ok, certificato di debug `CN=Chesskers debug`.
+- Tutti i riferimenti del build (`/assets/...` di CSS e JS, `/bots/*.webp`, `/engine/*`) corrispondono a file presenti negli asset dell'APK.
+- L'APK **non** è stato installato su un telefono o su un emulatore: questa VM non ha virtualizzazione, quindi non ho potuto aprire l'app. Va provato sul dispositivo.
 
 ## Verifiche funzionali fatte in browser
 
@@ -37,34 +48,48 @@ Il pannello **Impostazioni → Debug** mostra la trascrizione UCI, il FEN corren
 2. **Barra di valutazione vuota prima della mossa**: la pre-analisi calcolava il punteggio ma non lo salvava; ora `setEval` scrive il valore sulla posizione corrente.
 3. **Simbolo "Teoria"** con emoji non allineata nei badge: sostituito con `≡`.
 4. **Annullamento della revisione** che lasciava il motore occupato: `engine.stop()` chiude la ricerca in corso e la coda riparte.
+5. **Forza dei bot mal misurata** (lato harness, non lato gioco): l'analisi chiedeva `UCI_Elo` 1100 che Stockfish porta a 1320, contava come patte tutte le partite al tetto di 200 mosse e stimava l'Elo con una verosimiglianza che trattava le patte come costanti. Vedi la sezione seguente.
 
 ## Controllo di forza dei bot
 
-`npm run bots:strength` (3 ancore × 20 partite per bot, 60 ms per mossa, ~22 minuti).
+`npm run bots:strength` (4 ancore × 8 partite per bot, 60 ms per mossa, ~19 minuti). Le ancore sono Stockfish 19 limitato con `UCI_Elo` 1350, 1800, 2250 e 2850 — dentro il range che l'opzione supporta davvero — e le partite che arrivano a 200 mosse vengono aggiudicate con una ricerca breve invece di valere patta a priori. La stima Elo è ai minimi quadrati sul punteggio.
+
+### Calibrazione delle ancore
+
+Le ancore giocano fra loro con le stesse opzioni: l'ancora da 2850 tiene il valore nominale, le altre si ricavano da quelle partite.
+
+| Nominale | Misurata | Δ |
+| --- | --- | --- |
+| 1350 | 1736 | +386 |
+| 1800 | 2153 | +353 |
+| 2250 | 2570 | +320 |
+| 2850 | 2850 | 0 |
+
+Con 6 partite per coppia i distacchi misurati (280-420 punti) sono più stretti dei 450-600 nominali: la scala di `UCI_Elo` a 60 ms è compressa, ed è il motivo per cui i valori dei bot vanno letti come livello con un margine di circa ±150 punti.
 
 | Bot | Etichetta | Misurato | Δ |
 | --- | --- | --- | --- |
-| Pippo | 400 | 300 | −100 |
-| Nina | 575 | 300 | −275 |
-| Bruno | 750 | 730 | −20 |
-| Zoe | 900 | 1145 | +245 |
-| Orazio | 1075 | 1260 | +185 |
-| Vera | 1250 | 1555 | +305 |
-| Kaito | 1425 | 1895 | +470 |
-| Elsa | 1600 | 2125 | +525 |
-| Marco | 1800 | 2405 | +605 |
-| Iris | 2000 | 2610 | +610 |
-| Viktor | 2200 | 2800 | +600 |
-| Ada | 2400 | 2800 | +400 |
+| Pippo | 400 | ≤ 1000 | — |
+| Nina | 575 | ≤ 1000 | — |
+| Bruno | 750 | ≤ 1000 | — |
+| Zoe | 1100 | 1095 | −5 |
+| Orazio | 1400 | 1415 | +15 |
+| Vera | 1600 | 1575 | −25 |
+| Kaito | 1850 | 1840 | −10 |
+| Elsa | 2100 | 2185 | +85 |
+| Marco | 2250 | 2050 | −200 |
+| Iris | 2750 | 2750 | 0 |
+| Viktor | 2900 | 2930 | +30 |
+| Ada | 3000 | ≥ 2850 | — |
 
-**Interpretazione.** L'ordine dei bot è monotono e coerente con il progetto, ma i valori assoluti sono gonfiati di circa 300-600 punti sopra i 1400: con un tetto di 60 ms le ancore limitate con `UCI_Elo` giocano molto sotto la loro etichetta, quindi le misure sono un limite superiore. Pippo e Nina sono a fondo scala (300 = zero punti contro tutte le ancore) e Ada/Viktor al tetto. Non ho modificato i parametri dei bot sulla base di questa misura: avrebbe significato inseguire un bias delle ancore, non la forza reale. Il harness stampa un'intestazione delle ancore con valori sbagliati (1200/1600/2000 invece di 1100/1700/2300): è un difetto del report, non del calcolo.
+**Interpretazione.** Con ancore realistiche e 32 partite per bot la misura conferma che i bot giocavano molto sopra le etichette precedenti (+195 a +750): le etichette sono state portate sui valori misurati, quindi il Δ ora è dell'ordine del margine di misura. Due cautele: Elsa e Marco risultano invertiti di circa 130 punti, dentro il margine, quindi le etichette seguono l'ordine di progetto; e una partita equilibrata al tetto di 200 mosse vale patta, il che può premiare chi si difende bene contro un'ancora molto più forte (Elsa 4/8 contro 2850). Pippo, Nina e Bruno non hanno fatto punti nemmeno contro l'ancora più debole.
 
 ## Limiti e cose non verificate
 
 - Nessun test su un telefono o un tablet fisico, solo emulazione di larghezza.
 - Nessun test di compatibilità con Safari e Firefox.
-- La forza dei bot non ha un riferimento Elo assoluto affidabile (vedi sopra).
+- La forza dei bot ha un margine di misura di circa ±150 punti Elo e non un riferimento assoluto certificato (vedi sopra).
 - Brillante e Grande sono euristiche: su partite brevi possono assegnare il badge in modo generoso.
 - Due `Uncaught [object Object]` transitori sono comparsi una volta nella console durante i primi test, non riprodotti dopo un reload pulito e non riprodotti nelle verifiche successive.
-- Il repository non include il testo integrale della GPL: `LICENSE` riporta la licenza scelta e il rimando al testo ufficiale, e il `.wasm` di Stockfish non è versionato (viene copiato da `node_modules`).
-- `package-lock.json` non è stato caricato nel repository: `npm install` risolve le versioni dai range di `package.json`.
+- Il `.wasm` di Stockfish non è versionato (viene copiato da `node_modules` da `scripts/sync-engine.mjs`): senza `npm install` il build non trova il motore.
+- L'APK è firmato con una chiave di debug generata in locale: va bene per installarlo su un telefono di prova, non per pubblicarlo su un negozio.
