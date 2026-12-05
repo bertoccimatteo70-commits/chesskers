@@ -1,6 +1,9 @@
 node_modules
 dist
 dist-debug
+android/build
+android/debug.keystore
+apk
 public/engine
 .logs
 .verify
