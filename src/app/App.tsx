@@ -1,14 +1,11 @@
 import { useCallback, useEffect, useRef, useState, type Dispatch, type SetStateAction } from 'react'
-import { BookOpen, Swords, TrendingUp, SlidersHorizontal } from 'lucide-react'
+import { BookOpen, ChevronLeft, Swords, TrendingUp, SlidersHorizontal } from 'lucide-react'
 import { Chess, type Color, type Square } from 'chess.js'
 import { I18nProvider, useI18n } from '../i18n'
-import { BOTS, botById, type Bot } from '../bots/bots'
+import { botById, type Bot } from '../bots/bots'
 import { botOptions, chooseMove } from '../bots/chooseMove'
 import { chatReply, quip } from '../bots/quips'
-import {
-  applyResult,
-  type EloState,
-} from '../game/elo'
+import { applyResult, type EloState } from '../game/elo'
 import {
   chessAt,
   humanOutcome,
@@ -21,7 +18,7 @@ import {
   uciAt,
   type LocalGame,
 } from '../game/chessGame'
-import { isBookMove } from '../game/openings'
+import { isBookMove, pickBookMove } from '../game/openings'
 import { engine, type Line, type SearchResult } from '../engine/stockfish'
 import {
   classifyMove,
@@ -61,6 +58,13 @@ import { SettingsView } from './SettingsView'
 type View = 'play' | 'setup' | 'game' | 'review' | 'history' | 'profile' | 'settings'
 type PreAnalysis = { ply: number; win: number; bestWin: number; best: string | null; secondWin: number | null }
 
+function viewFromHistory(): View {
+  const state = history.state as { view?: View } | null
+  const view = state?.view
+  // A reload cannot restore a game or a review: those live in memory only.
+  return view === 'game' || view === 'review' ? 'play' : (view ?? 'play')
+}
+
 export function App() {
   const [state, setState] = useState<AppState>(() => loadState())
   useEffect(() => {
@@ -85,7 +89,7 @@ function Shell({
   setState: Dispatch<SetStateAction<AppState>>
 }) {
   const { t, lang } = useI18n()
-  const [view, setView] = useState<View>('play')
+  const [view, setViewState] = useState<View>(viewFromHistory)
   const [setupBot, setSetupBot] = useState<Bot | null>(null)
   const [session, setSession] = useState<Session | null>(null)
   const [delta, setDelta] = useState<number | null>(null)
@@ -97,12 +101,50 @@ function Shell({
   const [preset, setPreset] = useState<BudgetPreset>(state.settings.preset)
   const [reactionOverride, setReactionOverride] = useState<string | null>(null)
   const [toast, setToast] = useState<string | null>(null)
+  const [leavePrompt, setLeavePrompt] = useState(false)
   const abortRef = useRef<AbortController | null>(null)
   const preRef = useRef<PreAnalysis | null>(null)
   const busyRef = useRef(false)
+  const viewRef = useRef<View>(view)
+  const sessionRef = useRef<Session | null>(session)
 
   const settings = state.settings
   const theme = themeById(settings.theme)
+
+  sessionRef.current = session
+  viewRef.current = view
+
+  /** Navigation that leaves a history entry, so Android's Back works. */
+  const go = useCallback((next: View, replace = false) => {
+    viewRef.current = next
+    setViewState(next)
+    if (replace) history.replaceState({ view: next }, '')
+    else history.pushState({ view: next }, '')
+  }, [])
+
+  useEffect(() => {
+    history.replaceState({ view }, '')
+    const onPop = (event: PopStateEvent) => {
+      const next = (event.state as { view?: View } | null)?.view ?? 'play'
+      const current = sessionRef.current
+      if (viewRef.current === 'game' && next !== 'game' && current && !current.game.result) {
+        // Never drop a game in progress because of a stray Back press.
+        history.pushState({ view: 'game' }, '')
+        setLeavePrompt(true)
+        return
+      }
+      viewRef.current = next
+      setViewState(next)
+    }
+    window.addEventListener('popstate', onPop)
+    return () => window.removeEventListener('popstate', onPop)
+    // The initial entry is written once; popstate only reads the session ref.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+
+  useEffect(() => {
+    if (view === 'setup' && !setupBot) go('play', true)
+  }, [go, setupBot, view])
 
   useEffect(() => {
     if (!toast) return
@@ -119,6 +161,7 @@ function Shell({
         bot,
         outcome === 'win' ? 'gameLoss' : outcome === 'loss' ? 'gameWin' : 'gameDraw',
         lang,
+        game.sans.length,
       )
       const nextElo = applyResult(state.elo, bot.rating, outcome)
       setDelta(nextElo.rating - state.elo.rating)
@@ -140,22 +183,60 @@ function Shell({
 
   const botTurn = useCallback(
     async (game: LocalGame, bot: Bot) => {
-      const result = await engine().search(game.fens[0], game.sans, botOptions(bot))
-      const area = chessAt(game)
-      const legal = area.moves({ verbose: true }).map(
-        (move) => `${move.from}${move.to}${move.promotion ?? ''}`,
-      )
-      const uci = chooseMove(bot, legal, result)
-      const assessment = assess(game, bot, result, preRef.current, lang)
+      const ply = game.sans.length
+      const botColor: Color = game.humanColor === 'w' ? 'b' : 'w'
+      let uci: string | null = null
+
+      // A little opening book keeps games from starting with the same engine
+      // line every time. It is only a suggestion: the move must be legal.
+      if (ply < 6 && bot.rating >= 575 && Math.random() < 0.65) {
+        const san = pickBookMove(game.sans)
+        if (san) {
+          const found = chessAt(game)
+            .moves({ verbose: true })
+            .find((move) => move.san === san)
+          if (found) uci = `${found.from}${found.to}${found.promotion ?? ''}`
+        }
+      }
+
+      let result: SearchResult | null = null
+      if (!uci) {
+        result = await engine().search(game.fens[0], game.sans, botOptions(bot))
+        const legal = chessAt(game)
+          .moves({ verbose: true })
+          .map((move) => `${move.from}${move.to}${move.promotion ?? ''}`)
+        uci = chooseMove(bot, legal, result)
+        uci = avoidRepetition(game, uci, legal, result)
+      }
+
+      const assessment = result ? assess(game, bot, result, preRef.current, lang) : null
       let next = game
-      const line = result.lines[0]
+      const line = result?.lines[0]
       if (line) {
         const botCp = scoreToCp(line.cp, line.mate)
-        const botColor: Color = game.humanColor === 'w' ? 'b' : 'w'
-        next = setEval(game, game.sans.length, botColor === 'w' ? botCp : -botCp)
+        next = setEval(game, ply, botColor === 'w' ? botCp : -botCp)
       }
       const moved = uci ? (playUci(next, uci) ?? next) : next
       preRef.current = null
+
+      // Contextual small talk: promotion, check, capture, and a reaction to a
+      // clearly winning or lost position. Not every move, so it stays quiet.
+      const info =
+        moved.sans.length > game.sans.length
+          ? chessAt(moved).history({ verbose: true }).at(-1)
+          : null
+      let extra: string | null = null
+      if (info) {
+        if (info.promotion) extra = quip(bot, 'promotion', lang, ply)
+        else if (info.san.includes('+')) extra = quip(bot, 'check', lang, ply)
+        else if (info.captured) extra = quip(bot, 'capture', lang, ply)
+      }
+      if (!extra && line && Math.random() < 0.2) {
+        const cp = scoreToCp(line.cp, line.mate) * (botColor === 'w' ? 1 : -1)
+        if (cp > 150) extra = quip(bot, 'winning', lang, ply)
+        else if (cp < -150) extra = quip(bot, 'losing', lang, ply)
+      }
+
       setSession((current) =>
         current
           ? {
@@ -163,7 +244,7 @@ function Shell({
               game: moved,
               thinking: false,
               badge: assessment?.badge ?? current.badge,
-              reaction: assessment?.reaction ?? current.reaction,
+              reaction: assessment?.reaction ?? extra ?? current.reaction,
             }
           : current,
       )
@@ -178,6 +259,7 @@ function Shell({
       const humanColor: Color =
         color === 'random' ? (Math.random() < 0.5 ? 'w' : 'b') : color
       const game = startGame(bot.id, humanColor)
+      engine().newGame()
       preRef.current = null
       setDelta(null)
       setReview(null)
@@ -185,12 +267,12 @@ function Shell({
       setReviewBot(null)
       setReactionOverride(null)
       setSetupBot(null)
-      setView('game')
+      go('game', viewRef.current === 'game')
       setSession({
         game,
         bot,
         thinking: humanColor === 'b',
-        reaction: quip(bot, 'greeting', lang),
+        reaction: Math.random() < 0.5 ? quip(bot, 'greeting', lang, 0) : quip(bot, 'opening', lang, 0),
         badge: null,
         saved: false,
       })
@@ -199,7 +281,7 @@ function Shell({
         void botTurn(game, bot)
       }
     },
-    [botTurn, lang],
+    [botTurn, go, lang],
   )
 
   const move = useCallback(
@@ -221,7 +303,8 @@ function Shell({
   )
 
   // Quiet pre-analysis of the human's position: it powers the live move badge
-  // and the bot's reaction without spending a separate review search.
+  // and the bot's reaction without spending a separate review search. Skill is
+  // pinned high so a weak bot cannot leave a weak setting behind.
   useEffect(() => {
     if (view !== 'game' || !session) return
     const { game } = session
@@ -233,9 +316,10 @@ function Shell({
     const timer = setTimeout(() => {
       void engine()
         .search(game.fens[0], game.sans.slice(0, ply), {
-          movetime: 150,
+          movetime: 180,
           depth: 12,
           multiPv: 2,
+          skill: 20,
         })
         .then((result) => {
           if (!live) return
@@ -243,8 +327,6 @@ function Shell({
           if (!first) return
           const cp = scoreToCp(first.cp, first.mate)
           const second = result.lines[1]
-          // Store the evaluation of the position the human is looking at, so the
-          // bar is accurate before their move as well.
           setSession((current) =>
             current &&
             current.game.id === game.id &&
@@ -283,10 +365,18 @@ function Shell({
     session?.thinking,
     session?.game.result,
   ])
+
   const leaveGame = () => {
+    engine().stop()
     busyRef.current = false
+    sessionRef.current = null
     setSession(null)
-    setView('play')
+    go('play', true)
+  }
+
+  const confirmLeave = () => {
+    setLeavePrompt(false)
+    leaveGame()
   }
 
   const resignGame = () => {
@@ -298,7 +388,7 @@ function Shell({
   }
 
   const chat = (key: string) => {
-    setReactionOverride(chatReply(key, lang))
+    setReactionOverride(chatReply(key, lang, session?.game.sans.length ?? 0))
   }
 
   const openReview = useCallback(
@@ -309,9 +399,9 @@ function Shell({
       setProgress(null)
       setRunning(false)
       setPreset(state.settings.preset)
-      setView('review')
+      go('review')
     },
-    [state.settings.preset],
+    [go, state.settings.preset],
   )
 
   const openSaved = (entry: SavedGame) => {
@@ -357,8 +447,8 @@ function Shell({
     if (!reviewGame) return
     if (!window.confirm(t('history.deleteQuestion'))) return
     setState((current) => removeSavedGame(current, reviewGame.id))
-    setView('play')
     setReviewGame(null)
+    go('play')
   }
 
   const exportPgn = (game: LocalGame) => {
@@ -381,62 +471,40 @@ function Shell({
 
   const resetElo = (): EloState => emptyElo()
 
+  const tabs: { view: View; icon: typeof Swords; label: string; count?: number }[] = [
+    { view: 'play', icon: Swords, label: t('nav.play') },
+    { view: 'profile', icon: TrendingUp, label: t('nav.profile') },
+    { view: 'history', icon: BookOpen, label: t('nav.history'), count: state.games.length },
+    { view: 'settings', icon: SlidersHorizontal, label: t('nav.settings') },
+  ]
+  const tabOn = (target: View) =>
+    target === 'play'
+      ? view === 'play' || view === 'setup' || view === 'game'
+      : target === 'history'
+        ? view === 'history' || view === 'review'
+        : view === target
+
   return (
-    <div className="app-shell">
+    <div className={`app-shell view-${view}`} data-view={view}>
       <header className="topbar">
-        <button className="brand" onClick={() => setView('play')}>
+        <button className="brand" onClick={() => go('play')}>
           <BrandMark />
           <span className="brand-name">Chesskers</span>
         </button>
-        <nav>
-          <button
-            className={view === 'play' || view === 'setup' ? 'on' : ''}
-            onClick={() => setView('play')}
-          >
-            <Swords size={15} /> {t('nav.play')}
-          </button>
-          <button className={view === 'profile' ? 'on' : ''} onClick={() => setView('profile')}>
-            <TrendingUp size={15} /> {t('nav.profile')}
-          </button>
-          <button
-            className={view === 'history' || view === 'review' ? 'on' : ''}
-            onClick={() => setView('history')}
-          >
-            <BookOpen size={15} /> {t('nav.history')}
-            {state.games.length > 0 && <i className="nav-count">{state.games.length}</i>}
-          </button>
-          <button className={view === 'settings' ? 'on' : ''} onClick={() => setView('settings')}>
-            <SlidersHorizontal size={15} /> {t('nav.settings')}
-          </button>
+        <nav aria-label={t('nav.play')}>
+          {tabs.map(({ view: target, icon: Icon, label }) => (
+            <button key={target} className={tabOn(target) ? 'on' : ''} onClick={() => go(target)}>
+              <Icon size={15} /> {label}
+            </button>
+          ))}
         </nav>
-        <button className="elo-chip" onClick={() => setView('profile')} title={t('home.elo')}>
+        <button className="elo-chip" onClick={() => go('profile')} title={t('home.elo')}>
           {t('home.eloShort')} <strong>{state.elo.rating}</strong>
         </button>
       </header>
 
-      <main>
-        {view === 'play' && (
-          <PlayView
-            elo={state.elo}
-            onPick={(bot) => {
-              setSetupBot(bot)
-              setView('setup')
-            }}
-          />
-        )}
-
-        {view === 'setup' && setupBot && (
-          <SetupView
-            bot={setupBot}
-            pieces={settings.pieces}
-            onStart={(color) => start(setupBot, color)}
-            onBack={() => setView('play')}
-          />
-        )}
-
-        {view === 'profile' && <ProfileView elo={state.elo} saved={state.games} />}
-
-        {view === 'game' && session && (
+      {view === 'game' && session ? (
+        <main className="game-main">
           <GameView
             session={{ ...session, reaction: reactionOverride ?? session.reaction }}
             theme={theme}
@@ -449,60 +517,99 @@ function Shell({
             onNewGame={leaveGame}
             onReview={() => openReview(session.game, session.bot, null)}
             onChat={chat}
-            onDismissResult={() => setView('play')}
+            onDismissResult={leaveGame}
+            onBack={() => setLeavePrompt(true)}
           />
-        )}
+        </main>
+      ) : (
+        <main>
+          {view === 'play' && (
+            <PlayView
+              elo={state.elo}
+              onPick={(bot) => {
+                setSetupBot(bot)
+                go('setup')
+              }}
+            />
+          )}
 
-        {view === 'review' && reviewGame && reviewBot && (
-          <ReviewView
-            game={reviewGame}
-            bot={reviewBot}
-            review={review}
-            running={running}
-            progress={progress}
-            preset={preset}
-            theme={theme}
-            pieces={settings.pieces}
-            onPreset={setPreset}
-            onStart={() => void startReview()}
-            onCancel={cancelReview}
-            onBack={() => setView(session ? 'game' : 'play')}
-            onDelete={deleteReviewGame}
-            onExport={() => exportPgn(reviewGame)}
-          />
-        )}
+          {view === 'setup' && setupBot && (
+            <SetupView
+              bot={setupBot}
+              pieces={settings.pieces}
+              onStart={(color) => start(setupBot, color)}
+              onBack={() => go('play')}
+            />
+          )}
 
-        {view === 'history' && (
-          <HistoryView
-            entries={state.games}
-            onOpen={openSaved}
-            onDelete={(entry) => {
-              if (!window.confirm(t('history.deleteQuestion'))) return
-              setState((current) => removeSavedGame(current, entry.game.id))
-            }}
-            onExport={(entry) => exportPgn(entry.game)}
-          />
-        )}
+          {view === 'profile' && <ProfileView elo={state.elo} saved={state.games} />}
 
-        {view === 'settings' && (
-          <SettingsView
-            settings={settings}
-            onChange={changeSettings}
-            savedCount={state.games.length}
-            engineLabel={engine().version}
-            debug={import.meta.env.DEV || new URLSearchParams(location.search).has('debug')}
-            game={session?.game ?? state.games[0]?.game ?? null}
-            onClearGames={() => setState((current) => clearGames(current))}
-            onClearElo={() => setState((current) => ({ ...current, elo: resetElo() }))}
-            onClearAll={() => {
-              if (!window.confirm(t('settings.clearQuestion'))) return
-              setState(clearAllState())
-              setSession(null)
-              setView('play')
-            }}
-          />
-        )}
-      </main>
+          {view === 'review' && reviewGame && reviewBot && (
+            <ReviewView
+              game={reviewGame}
+              bot={reviewBot}
+              review={review}
+              running={running}
+              progress={progress}
+              preset={preset}
+              theme={theme}
+              pieces={settings.pieces}
+              onPreset={setPreset}
+              onStart={() => void startReview()}
+              onCancel={cancelReview}
+              onBack={() => go(session ? 'game' : 'history')}
+              onDelete={deleteReviewGame}
+              onExport={() => exportPgn(reviewGame)}
+            />
+          )}
+
+          {view === 'history' && (
+            <HistoryView
+              entries={state.games}
+              onOpen={openSaved}
+              onDelete={(entry) => {
+                if (!window.confirm(t('history.deleteQuestion'))) return
+                setState((current) => removeSavedGame(current, entry.game.id))
+              }}
+              onExport={(entry) => exportPgn(entry.game)}
+            />
+          )}
+
+          {view === 'settings' && (
+            <SettingsView
+              settings={settings}
+              onChange={changeSettings}
+              savedCount={state.games.length}
+              engineLabel={engine().version}
+              debug={import.meta.env.DEV || new URLSearchParams(location.search).has('debug')}
+              game={session?.game ?? state.games[0]?.game ?? null}
+              onClearGames={() => setState((current) => clearGames(current))}
+              onClearElo={() => setState((current) => ({ ...current, elo: resetElo() }))}
+              onClearAll={() => {
+                if (!window.confirm(t('settings.clearQuestion'))) return
+                setState(clearAllState())
+                setSession(null)
+                go('play')
+              }}
+            />
+          )}
+        </main>
+      )}
+
+      <nav className="tabbar" aria-label={t('nav.play')}>
+        {tabs.map(({ view: target, icon: Icon, label, count }) => (
+          <button
+            key={target}
+            className={tabOn(target) ? 'on' : ''}
+            onClick={() => go(target)}
+            aria-current={tabOn(target) ? 'page' : undefined}
+          >
+            <Icon size={20} />
+            <span>{label}</span>
+            {count ? <i className="nav-count">{count}</i> : null}
+          </button>
+        ))}
+      </nav>
 
       {toast && (
         <div className="toast" role="status">
@@ -513,13 +620,54 @@ function Shell({
         </div>
       )}
 
-      <footer className="footer">
-        <span>
-          {BOTS.length} bot · Stockfish 19 lite · GPL-3.0 · {t('settings.about')}
-        </span>
-      </footer>
+      {leavePrompt && (
+        <div className="modal-backdrop" role="dialog" aria-modal="true" aria-label={t('game.leaveTitle')}>
+          <div className="modal">
+            <h2>{t('game.leaveTitle')}</h2>
+            <p className="muted small">{t('game.leaveQuestion')}</p>
+            <div className="modal-actions">
+              <button className="ghost" onClick={() => setLeavePrompt(false)}>
+                <ChevronLeft size={15} /> {t('game.keepPlaying')}
+              </button>
+              <button className="primary" onClick={confirmLeave}>
+                {t('game.leave')}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   )
+}
+
+/** Replaces a move that walks into a third repetition with a near-equal one. */
+function avoidRepetition(
+  game: LocalGame,
+  uci: string | null,
+  legal: string[],
+  result: SearchResult | null,
+): string | null {
+  if (!uci) return uci
+  const probe = chessAt(game)
+  try {
+    probe.move({
+      from: uci.slice(0, 2) as Square,
+      to: uci.slice(2, 4) as Square,
+      promotion: uci.length === 5 ? uci[4] : undefined,
+    })
+  } catch {
+    return uci
+  }
+  if (!probe.isThreefoldRepetition()) return uci
+  const scores = new Map<string, number>()
+  for (const line of result?.lines ?? []) {
+    if (line.pv[0]) scores.set(line.pv[0], scoreToCp(line.cp, line.mate))
+  }
+  const best = result?.lines[0] ? scoreToCp(result.lines[0].cp, result.lines[0].mate) : 0
+  const alternative = legal.find(
+    (candidate) => candidate !== uci && best - (scores.get(candidate) ?? best) <= 80,
+  )
+  return alternative ?? uci
 }
 
 /** Classifies the human's last move from two evals the game already measured. */
@@ -562,5 +710,8 @@ function assess(
           ? 'youGreat'
           : null
   if (!category) return null
-  return { badge: { ply, cls }, reaction: quip(bot, category, lang) }
+  return {
+    badge: { ply, cls },
+    reaction: quip(bot, category, lang, game.sans.length),
+  }
 }
