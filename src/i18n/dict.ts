@@ -210,6 +210,14 @@ export const it = {
   'common.no': 'No',
   'common.dismiss': 'Chiudi',
   'common.minutes': 'min',
+
+  'game.leaveTitle': 'Partita in corso',
+  'game.leaveQuestion': 'Vuoi uscire dalla partita? La posizione resta solo nella memoria dell’app.',
+  'game.leave': 'Esci dalla partita',
+  'review.engineLine': 'profondità {depth} · {positions} posizioni · {seconds} s',
+  'review.loss': 'perdita',
+  'review.bestLine': 'Linea migliore',
+  'profile.perf': 'Media prestazioni',
 } as const
 
 export type Key = keyof typeof it
@@ -426,6 +434,14 @@ export const en: Record<Key, string> = {
   'common.no': 'No',
   'common.dismiss': 'Dismiss',
   'common.minutes': 'min',
+
+  'game.leaveTitle': 'Game in progress',
+  'game.leaveQuestion': 'Leave the game? The position stays only in the app’s memory.',
+  'game.leave': 'Leave the game',
+  'review.engineLine': 'depth {depth} · {positions} positions · {seconds} s',
+  'review.loss': 'loss',
+  'review.bestLine': 'Best line',
+  'profile.perf': 'Average performance',
 }
 
 export type Lang = 'it' | 'en'
