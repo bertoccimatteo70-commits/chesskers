@@ -45,6 +45,7 @@ export function ProfileView({ elo, saved }: { elo: EloState; saved: SavedGame[] 
               <Figure label={t('profile.draws')} value={elo.draws} />
               <Figure label={t('profile.losses')} value={elo.losses} />
               <Figure label={t('profile.score')} value={`${Math.round(score * 100)}%`} />
+              <Figure label={t('profile.perf')} value={elo.perf} />
               <Figure label={t('profile.peak')} value={elo.peak} />
             </div>
 

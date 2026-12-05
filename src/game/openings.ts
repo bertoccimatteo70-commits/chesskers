@@ -69,6 +69,31 @@ export function isBookMove(moves: string[]): boolean {
   )
 }
 
+/**
+ * Next book moves for the current game, used to vary the first plies instead of
+ * letting every bot replay the same engine line from move one.
+ */
+export function bookCandidates(moves: string[]): string[] {
+  const next = new Set<string>()
+  for (const opening of OPENINGS) {
+    if (opening.moves.length <= moves.length) continue
+    if (!moves.every((move, index) => opening.moves[index] === move)) continue
+    const candidate = opening.moves[moves.length]
+    if (candidate) next.add(candidate)
+  }
+  return [...next]
+}
+
+/** Random book move for the current position, or null outside the book. */
+export function pickBookMove(
+  moves: string[],
+  random: () => number = Math.random,
+): string | null {
+  const candidates = bookCandidates(moves)
+  if (!candidates.length) return null
+  return candidates[Math.floor(random() * candidates.length)] ?? null
+}
+
 /** The longest matching opening name, if any. */
 export function openingName(moves: string[]): string | null {
   let best: Opening | null = null
