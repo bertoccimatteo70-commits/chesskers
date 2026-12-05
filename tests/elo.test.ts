@@ -3,7 +3,7 @@ import {
   applyResult,
   emptyElo,
   expectedScore,
-  kFactor,
+  performanceRating,
   ratingDelta,
   START_RATING,
   winRate,
@@ -14,20 +14,31 @@ describe('local Elo', () => {
     const state = emptyElo()
     expect(state.rating).toBe(START_RATING)
     expect(expectedScore(1500, 1500)).toBeCloseTo(0.5, 6)
-    expect(ratingDelta(state, START_RATING, 1)).toBe(20)
   })
 
-  test('k factor falls as games accumulate', () => {
-    expect(kFactor(0)).toBe(40)
-    expect(kFactor(10)).toBe(32)
-    expect(kFactor(30)).toBe(24)
+  test('a performance rating follows the score and the opponent', () => {
+    expect(performanceRating(1200, 0.5)).toBe(1200)
+    expect(performanceRating(1200, 1)).toBeGreaterThan(1800)
+    expect(performanceRating(1200, 0)).toBeLessThan(600)
   })
 
-  test('winning against a stronger bot is worth more than beating a weaker one', () => {
+  test('beating a beginner is worth a few points, beating a master is worth much more', () => {
     const state = emptyElo()
-    const strong = ratingDelta(state, 2000, 1)
-    const weak = ratingDelta(state, 500, 1)
-    expect(strong).toBeGreaterThan(weak)
+    const beginner = ratingDelta(state, 400, 1)
+    const master = ratingDelta(state, 2800, 1)
+    const lossToBeginner = ratingDelta(state, 400, 0)
+    expect(beginner).toBeGreaterThan(2)
+    expect(master).toBeGreaterThan(150)
+    expect(master).toBeGreaterThan(beginner * 10)
+    expect(lossToBeginner).toBeLessThan(-80)
+  })
+
+  test('a result moves the rating by a visible amount, never by one point', () => {
+    let state = emptyElo()
+    const before = state.rating
+    state = applyResult(state, 1400, 'win')
+    expect(Math.abs(state.rating - before)).toBeGreaterThanOrEqual(10)
+    expect(state.perf).toBeGreaterThan(1400)
   })
 
   test('results update counters, streak and peak', () => {
@@ -43,6 +54,15 @@ describe('local Elo', () => {
     expect(state.losses).toBe(1)
     expect(state.peak).toBeGreaterThanOrEqual(state.rating)
     expect(winRate(state)).toBeGreaterThan(0)
+  })
+
+  test('the rating is an average, so repeated games converge instead of exploding', () => {
+    let state = emptyElo()
+    for (let index = 0; index < 200; index += 1) state = applyResult(state, 1600, 'win')
+    expect(state.rating).toBeGreaterThan(1500)
+    expect(state.rating).toBeLessThan(2300)
+    expect(state.games).toBe(200)
+    expect(state.history).toHaveLength(200)
   })
 
   test('rating never falls below the floor', () => {

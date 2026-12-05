@@ -1,5 +1,7 @@
 // Twelve opponents. Strength is a combination of search limits, skill level and
-// an explicit blunder rate, so the ladder is reproducible offline.
+// an explicit blunder rate, so the ladder is reproducible offline. Names come
+// from different chess cultures but stay in the Latin alphabet, and the ids
+// never change: saved games keep pointing at the right opponent.
 export type BotStyle =
   | 'beginner'
   | 'solid'
@@ -38,7 +40,7 @@ export const BOTS: Bot[] = [
     style: 'beginner',
     voice: 'shy',
     avatar: '/bots/pippo.webp',
-    search: { movetime: 40, depth: 1, skill: 0, blunderRate: 0.45 },
+    search: { movetime: 220, depth: 3, skill: 0, blunderRate: 0.34 },
   },
   {
     id: 'nina',
@@ -48,7 +50,7 @@ export const BOTS: Bot[] = [
     style: 'beginner',
     voice: 'kind',
     avatar: '/bots/nina.webp',
-    search: { movetime: 40, depth: 1, skill: 1, blunderRate: 0.34 },
+    search: { movetime: 260, depth: 4, skill: 2, blunderRate: 0.26 },
   },
   {
     id: 'bruno',
@@ -58,17 +60,17 @@ export const BOTS: Bot[] = [
     style: 'aggressive',
     voice: 'cocky',
     avatar: '/bots/bruno.webp',
-    search: { movetime: 60, depth: 1, skill: 2, blunderRate: 0.24 },
+    search: { movetime: 300, depth: 4, skill: 3, blunderRate: 0.2 },
   },
   {
     id: 'zoe',
-    name: 'Zoe',
+    name: 'Sofia',
     rating: 1100,
-    country: 'GRE',
+    country: 'ARG',
     style: 'gambler',
     voice: 'cocky',
     avatar: '/bots/zoe.webp',
-    search: { movetime: 60, depth: 2, skill: 3, blunderRate: 0.16 },
+    search: { movetime: 340, depth: 5, skill: 5, blunderRate: 0.13 },
   },
   {
     id: 'orazio',
@@ -78,27 +80,27 @@ export const BOTS: Bot[] = [
     style: 'solid',
     voice: 'grim',
     avatar: '/bots/orazio.webp',
-    search: { movetime: 80, depth: 2, skill: 4, blunderRate: 0.11 },
+    search: { movetime: 380, depth: 6, skill: 7, blunderRate: 0.09 },
   },
   {
     id: 'vera',
-    name: 'Vera',
+    name: 'Greta',
     rating: 1600,
-    country: 'POL',
+    country: 'GER',
     style: 'positional',
     voice: 'kind',
     avatar: '/bots/vera.webp',
-    search: { movetime: 100, depth: 3, skill: 6, blunderRate: 0.07 },
+    search: { movetime: 420, depth: 7, skill: 9, blunderRate: 0.06 },
   },
   {
     id: 'kaito',
-    name: 'Kaito',
+    name: 'Tom',
     rating: 1850,
-    country: 'JPN',
+    country: 'ENG',
     style: 'tactical',
     voice: 'nerdy',
     avatar: '/bots/kaito.webp',
-    search: { movetime: 120, depth: 4, skill: 8, blunderRate: 0.05 },
+    search: { movetime: 480, depth: 8, skill: 11, blunderRate: 0.04 },
   },
   {
     id: 'elsa',
@@ -108,7 +110,7 @@ export const BOTS: Bot[] = [
     style: 'solid',
     voice: 'kind',
     avatar: '/bots/elsa.webp',
-    search: { movetime: 160, depth: 5, skill: 10, blunderRate: 0.035 },
+    search: { movetime: 560, depth: 10, skill: 13, blunderRate: 0.018 },
   },
   {
     id: 'marco',
@@ -118,7 +120,7 @@ export const BOTS: Bot[] = [
     style: 'positional',
     voice: 'grim',
     avatar: '/bots/marco.webp',
-    search: { movetime: 200, depth: 6, skill: 12, blunderRate: 0.02 },
+    search: { movetime: 640, depth: 11, skill: 14, blunderRate: 0.012 },
   },
   {
     id: 'iris',
@@ -128,7 +130,7 @@ export const BOTS: Bot[] = [
     style: 'tactical',
     voice: 'nerdy',
     avatar: '/bots/iris.webp',
-    search: { movetime: 260, depth: 8, skill: 15, blunderRate: 0.01 },
+    search: { movetime: 760, depth: 13, skill: 16, blunderRate: 0.004 },
   },
   {
     id: 'viktor',
@@ -139,18 +141,18 @@ export const BOTS: Bot[] = [
     style: 'engine',
     voice: 'grim',
     avatar: '/bots/viktor.webp',
-    search: { movetime: 340, depth: 10, skill: 18, blunderRate: 0 },
+    search: { movetime: 900, depth: 15, skill: 18, blunderRate: 0 },
   },
   {
     id: 'ada',
     name: 'Ada',
     rating: 3400,
-    country: 'GBR',
+    country: 'USA',
     title: 'GM',
     style: 'engine',
     voice: 'nerdy',
     avatar: '/bots/ada.webp',
-    search: { movetime: 500, depth: 12, skill: 20, blunderRate: 0 },
+    search: { movetime: 1150, depth: 17, skill: 20, blunderRate: 0 },
   },
 ]
 
