@@ -1,5 +1,7 @@
 export const it = {
   'nav.play': 'Gioca',
+  'nav.profile': 'Profilo',
+  'home.eloShort': 'Elo',
   'nav.history': 'Partite',
   'nav.settings': 'Impostazioni',
 
@@ -24,6 +26,65 @@ export const it = {
   'home.streak': 'Serie',
   'home.streakWins': '{n} vinte di fila',
   'home.streakNone': 'Nessuna serie',
+
+
+  'play.title': 'La scala dei bot',
+  'play.subtitle':
+    'Dodici avversari, dal principiante che sbaglia apposta al motore che non perdona. Scegli chi sfidare: la forza qui sotto è quella misurata in partita, non quella dichiarata.',
+  'play.figure': 'avversari',
+  'play.yourRecord': 'Il tuo Elo {rating} su {games} partite.',
+  'play.firstGame': 'Non hai ancora giocato: il tuo Elo parte da 1000.',
+  'play.column.bot': 'Avversario',
+  'play.column.style': 'Stile',
+  'play.column.strength': 'Forza',
+  'play.column.rating': 'Elo',
+  'play.since': 'circa {rating} punti',
+  'play.note':
+    'Le etichette vengono da partite reali contro Stockfish con la forza limitata: quattro ancore da 1800 a piena forza, venti partite per coppia per i bot discussi, intervallo di confidenza al 95% in DEBUG.md.',
+  'ladder.beginner': 'Primi passi',
+  'ladder.club': 'Circolo',
+  'ladder.tournament': 'Torneo',
+  'ladder.analysis': 'Analisi',
+
+  'setup.back': 'Torna alla scala',
+  'setup.opponent': 'Scheda avversario ·',
+  'setup.fact.rating': 'Elo misurato',
+  'setup.fact.style': 'Stile',
+  'setup.fact.time': 'Tempo per mossa',
+  'setup.fact.depth': 'Profondità',
+
+  'profile.title': 'Il tuo profilo',
+  'profile.subtitle': 'Il rating locale, il bilancio e come te la cavi contro ogni avversario.',
+  'profile.current': 'Elo attuale',
+  'profile.empty': 'Nessuna partita ancora. La scala dei bot è a un clic.',
+  'profile.games': 'Partite',
+  'profile.wins': 'Vittorie',
+  'profile.draws': 'Patte',
+  'profile.losses': 'Sconfitte',
+  'profile.score': 'Punti',
+  'profile.peak': 'Record',
+  'profile.chart': 'Ultime {count} partite, da {low} a {high}.',
+  'profile.form': 'Ultime partite',
+  'profile.w': 'V',
+  'profile.l': 'S',
+  'profile.d': 'P',
+  'profile.streak': 'Serie migliore: {n}',
+  'profile.headToHead': 'Contro ogni avversario',
+  'profile.winRate': 'Punti totali',
+  'profile.noSaved': 'Gioca e salva una partita per vedere il confronto.',
+  'profile.note':
+    'Tutto resta su questo dispositivo: nessun account, nessuna classifica online, nessun dato inviato.',
+
+  'settings.tab.appearance': 'Aspetto',
+  'settings.tab.play': 'Partita',
+  'settings.tab.data': 'Dati',
+  'settings.tab.about': 'Informazioni',
+  'settings.license': 'Licenza',
+
+  'reaction.nice': 'Bella',
+  'reaction.oops': 'Ops',
+  'reaction.think': 'Ci penso',
+  'reaction.gg': 'Buona partita',
 
   'style.beginner': 'Principiante',
   'style.solid': 'Solido',
@@ -155,6 +216,8 @@ export type Key = keyof typeof it
 
 export const en: Record<Key, string> = {
   'nav.play': 'Play',
+  'nav.profile': 'Profile',
+  'home.eloShort': 'Elo',
   'nav.history': 'Games',
   'nav.settings': 'Settings',
 
@@ -179,6 +242,65 @@ export const en: Record<Key, string> = {
   'home.streak': 'Streak',
   'home.streakWins': '{n} wins in a row',
   'home.streakNone': 'No streak',
+
+
+  'play.title': 'The bot ladder',
+  'play.subtitle':
+    'Twelve opponents, from the beginner who blunders on purpose to the engine that does not forgive. Pick one: the strength below is what the games measured, not what the bot claims.',
+  'play.figure': 'opponents',
+  'play.yourRecord': 'Your Elo is {rating} over {games} games.',
+  'play.firstGame': 'No games yet: your Elo starts at 1000.',
+  'play.column.bot': 'Opponent',
+  'play.column.style': 'Style',
+  'play.column.strength': 'Strength',
+  'play.column.rating': 'Elo',
+  'play.since': 'about {rating} points',
+  'play.note':
+    'The labels come from real games against strength-limited Stockfish: four anchors from 1800 to full strength, twenty games per pair for the disputed bots, 95% confidence interval in DEBUG.md.',
+  'ladder.beginner': 'First steps',
+  'ladder.club': 'Club',
+  'ladder.tournament': 'Tournament',
+  'ladder.analysis': 'Analysis',
+
+  'setup.back': 'Back to the ladder',
+  'setup.opponent': 'Opponent file ·',
+  'setup.fact.rating': 'Measured Elo',
+  'setup.fact.style': 'Style',
+  'setup.fact.time': 'Time per move',
+  'setup.fact.depth': 'Depth',
+
+  'profile.title': 'Your profile',
+  'profile.subtitle': 'Your local rating, your record, and how you do against each opponent.',
+  'profile.current': 'Current Elo',
+  'profile.empty': 'No games yet. The ladder is one click away.',
+  'profile.games': 'Games',
+  'profile.wins': 'Wins',
+  'profile.draws': 'Draws',
+  'profile.losses': 'Losses',
+  'profile.score': 'Score',
+  'profile.peak': 'Peak',
+  'profile.chart': 'Last {count} games, from {low} to {high}.',
+  'profile.form': 'Recent games',
+  'profile.w': 'W',
+  'profile.l': 'L',
+  'profile.d': 'D',
+  'profile.streak': 'Best streak: {n}',
+  'profile.headToHead': 'Against each opponent',
+  'profile.winRate': 'Total score',
+  'profile.noSaved': 'Play and save a game to see the comparison.',
+  'profile.note':
+    'Everything stays on this device: no account, no online leaderboard, nothing sent anywhere.',
+
+  'settings.tab.appearance': 'Appearance',
+  'settings.tab.play': 'Play',
+  'settings.tab.data': 'Data',
+  'settings.tab.about': 'About',
+  'settings.license': 'Licence',
+
+  'reaction.nice': 'Nice',
+  'reaction.oops': 'Oops',
+  'reaction.think': 'Thinking',
+  'reaction.gg': 'Good game',
 
   'style.beginner': 'Beginner',
   'style.solid': 'Solid',
