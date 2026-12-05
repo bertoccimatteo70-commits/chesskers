@@ -134,6 +134,7 @@ export function ReviewView({
                     square: badgeSquare,
                     text: CLASS_META[move.cls].symbol,
                     tone: CLASS_META[move.cls].weight,
+                    color: CLASS_META[move.cls].color,
                   }
                 : null
             }
@@ -250,6 +251,17 @@ export function ReviewView({
               </div>
             </div>
 
+            <div className="engine-strip">
+              <span>{review.engineVersion}</span>
+              <span>
+                {t('review.engineLine', {
+                  depth: review.depth ?? 0,
+                  positions: review.analyzed,
+                  seconds: (review.elapsedMs / 1000).toFixed(1),
+                })}
+              </span>
+            </div>
+
             <EvalGraph evals={review.evals} humanColor={game.humanColor} current={ply} onPick={go} />
 
             {move && (
@@ -269,6 +281,16 @@ export function ReviewView({
                 <span className="muted tiny">
                   {move.winBefore.toFixed(0)}% → {move.winAfter.toFixed(0)}%
                 </span>
+                {move.lossCp > 20 && (
+                  <span className="loss-chip">
+                    {t('review.loss')} {(move.lossCp / 100).toFixed(1)}
+                  </span>
+                )}
+                {(move.bestLineSan?.length ?? 0) > 1 && (
+                  <span className="best-line">
+                    {t('review.bestLine')}: {move.bestLineSan.slice(0, 4).join(' ')}
+                  </span>
+                )}
               </div>
             )}
 
