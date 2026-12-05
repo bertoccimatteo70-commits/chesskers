@@ -1,5 +1,5 @@
-import { useEffect, useRef } from 'react'
-import { Flag, LoaderCircle, RotateCcw, Search, Users } from 'lucide-react'
+import { useEffect, useRef, useState } from 'react'
+import { ChevronLeft, Flag, LoaderCircle, RotateCcw, Search, Users, X } from 'lucide-react'
 import type { Square } from 'chess.js'
 import { useI18n } from '../i18n'
 import type { Bot } from '../bots/bots'
@@ -39,6 +39,7 @@ export function GameView({
   onReview,
   onChat,
   onDismissResult,
+  onBack,
 }: {
   session: Session
   theme: BoardTheme
@@ -52,10 +53,12 @@ export function GameView({
   onReview: () => void
   onChat: (emoji: string) => void
   onDismissResult: () => void
+  onBack: () => void
 }) {
   const { t } = useI18n()
   const { game, bot } = session
   const listRef = useRef<HTMLDivElement>(null)
+  const [sheet, setSheet] = useState(false)
   const humanColor = game.humanColor
   const ply = game.sans.length
   const evalCp = game.evals[ply] ?? null
@@ -77,9 +80,12 @@ export function GameView({
   }, [game.sans.length])
 
   return (
-    <div className="game-layout">
+    <div className={`game-layout ${sheet ? 'sheet-open' : ''}`}>
       <div className="board-column">
         <div className={`player-bar ${session.thinking ? 'active' : ''}`}>
+          <button className="icon-button game-back" onClick={onBack} aria-label={t('common.back')}>
+            <ChevronLeft size={18} />
+          </button>
           <img className="player-avatar" src={bot.avatar} alt="" />
           <div className="player-identity">
             <strong>
@@ -110,7 +116,12 @@ export function GameView({
             lastMove={lastMove}
             badge={
               badgeSquare && meta
-                ? { square: badgeSquare, text: meta.symbol, tone: meta.weight }
+                ? {
+                    square: badgeSquare,
+                    text: meta.symbol,
+                    tone: meta.weight,
+                    color: meta.color,
+                  }
                 : null
             }
             theme={theme}
@@ -133,19 +144,26 @@ export function GameView({
           </div>
           {humanTurn && <span className="turn-pill">{t('game.yourMove')}</span>}
         </div>
-      </div>
 
-      <aside className="side-panel">
-        <div className="reaction-bubble" aria-live="polite">
-          {session.reaction ? (
-            <>
-              <img src={bot.avatar} alt="" className="bubble-avatar" />
-              <p>{session.reaction}</p>
-            </>
-          ) : (
-            <p className="muted small">{opening ?? t('game.eval')}</p>
-          )}
-        </div>
+        <button
+          className="sheet-toggle"
+          aria-expanded={sheet}
+          onClick={() => setSheet((open) => !open)}
+        >
+          <span>
+            {t('game.moves')}
+            {opening && <em className="opening-tag">{opening}</em>}
+          </span>
+          <em className="eval-readout">{formatEval(evalCp)}</em>
+          <Flag
+            size={15}
+            className="sheet-flag"
+            onClick={(event) => {
+              event.stopPropagation()
+              onResign()
+            }}
+          />
+        </button>
 
         {outcome && (
           <div className={`result-card ${outcome}`}>
@@ -184,6 +202,26 @@ export function GameView({
             </button>
           </div>
         )}
+      </div>
+
+      <aside className="side-panel" aria-label={t('game.moves')}>
+        <div className="sheet-head">
+          <span className="sheet-handle" aria-hidden="true" />
+          <button className="icon-button sheet-close" onClick={() => setSheet(false)} aria-label={t('common.close')}>
+            <X size={16} />
+          </button>
+        </div>
+
+        <div className="reaction-bubble" aria-live="polite">
+          {session.reaction ? (
+            <>
+              <img src={bot.avatar} alt="" className="bubble-avatar" />
+              <p>{session.reaction}</p>
+            </>
+          ) : (
+            <p className="muted small">{opening ?? t('game.eval')}</p>
+          )}
+        </div>
 
         <div className="panel-head">
           <span className="panel-title">
@@ -219,6 +257,7 @@ export function GameView({
           ))}
         </div>
       </aside>
+      {sheet && <button className="sheet-scrim" onClick={() => setSheet(false)} aria-label={t('common.close')} />}
     </div>
   )
 }
