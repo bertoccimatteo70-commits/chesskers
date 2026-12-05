@@ -1,0 +1,32 @@
+name: sync-license-lock
+
+# One-off: writes the canonical GPL-3.0 text and a resolved package-lock.json
+# into the repository, then this file is deleted again.
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/sync-license-lock.yml'
+
+permissions:
+  contents: write
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Resolve package-lock.json
+        run: npm install --package-lock-only --no-audit --no-fund
+      - name: Download the GPL-3.0 text
+        run: curl -fsSL -o LICENSE https://www.gnu.org/licenses/gpl-3.0.txt
+      - name: Commit both files
+        run: |
+          git config user.name "Chesskers bot"
+          git config user.email "actions@users.noreply.github.com"
+          git add LICENSE package-lock.json
+          git commit -m "Add full GPL-3.0 text and package-lock.json" || echo "nothing to commit"
+          git push
