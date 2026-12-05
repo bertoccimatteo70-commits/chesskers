@@ -13,7 +13,7 @@ import {
 import { openingName } from '../game/openings'
 import { CLASS_META, type MoveClass } from '../review/classify'
 import { Board } from './Board'
-import { EvalBar } from './EvalBar'
+import { EvalBar, formatEval } from './EvalBar'
 import { MoveList } from './MoveList'
 import type { BoardTheme, PieceSet } from '../theme/themes'
 
@@ -84,6 +84,7 @@ export function GameView({
           <div className="player-identity">
             <strong>
               {bot.title && <i className="bot-title">{bot.title}</i>} {bot.name}
+              <span className="country">{bot.country}</span>
             </strong>
             <span>
               {t('home.botRating', { rating: bot.rating })} · {t(`style.${bot.style}`)}
@@ -188,6 +189,7 @@ export function GameView({
           <span className="panel-title">
             {t('game.moves')}
             {opening && <em className="opening-tag">{opening}</em>}
+            <em className="eval-readout">{formatEval(evalCp)}</em>
           </span>
           <button
             className="icon-button"
@@ -209,10 +211,10 @@ export function GameView({
           />
         </div>
 
-        <div className="chat-row" aria-label={t('game.reactions')}>
-          {QUICK_CHAT.map((emoji) => (
-            <button key={emoji} onClick={() => onChat(emoji)} aria-label={emoji}>
-              {emoji}
+        <div className="reaction-row" aria-label={t('game.reactions')}>
+          {QUICK_CHAT.map((key) => (
+            <button key={key} onClick={() => onChat(key)}>
+              {t(`reaction.${key}`)}
             </button>
           ))}
         </div>
