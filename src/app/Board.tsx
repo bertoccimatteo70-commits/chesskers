@@ -22,7 +22,13 @@ type Drag = {
 }
 
 export type Arrow = { from: Square; to: Square } | null
-export type Badge = { square: Square; text: string; tone: 'good' | 'bad' | 'neutral' } | null
+export type Badge = {
+  square: Square
+  text: string
+  tone: 'good' | 'bad' | 'neutral'
+  /** Same colour as the move list uses for this classification. */
+  color?: string
+} | null
 
 export function Board({
   fen,
@@ -286,6 +292,7 @@ export function Board({
             style={{
               left: `${((badgePosition.x + 0.72) / 8) * 100}%`,
               top: `${((badgePosition.y + 0.06) / 8) * 100}%`,
+              color: badge.color,
             }}
           >
             {badge.text}
