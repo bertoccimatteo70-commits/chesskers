@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type Dispatch, type SetStateAction } from 'react'
-import { Settings as SettingsIcon, Swords, Trophy } from 'lucide-react'
+import { BookOpen, Swords, TrendingUp, SlidersHorizontal } from 'lucide-react'
 import { Chess, type Color, type Square } from 'chess.js'
 import { I18nProvider, useI18n } from '../i18n'
 import { BOTS, botById, type Bot } from '../bots/bots'
@@ -49,13 +49,16 @@ import {
 } from '../storage/store'
 import { emptyElo } from '../game/elo'
 import { themeById } from '../theme/themes'
+import { BrandMark } from './BrandMark'
 import { GameView, type Session } from './GameView'
 import { HistoryView } from './HistoryView'
-import { HomeView } from './HomeView'
+import { PlayView } from './PlayView'
+import { ProfileView } from './ProfileView'
 import { ReviewView } from './ReviewView'
+import { SetupView } from './SetupView'
 import { SettingsView } from './SettingsView'
 
-type View = 'home' | 'game' | 'review' | 'history' | 'settings'
+type View = 'play' | 'setup' | 'game' | 'review' | 'history' | 'profile' | 'settings'
 type PreAnalysis = { ply: number; win: number; bestWin: number; best: string | null; secondWin: number | null }
 
 export function App() {
@@ -82,7 +85,8 @@ function Shell({
   setState: Dispatch<SetStateAction<AppState>>
 }) {
   const { t, lang } = useI18n()
-  const [view, setView] = useState<View>('home')
+  const [view, setView] = useState<View>('play')
+  const [setupBot, setSetupBot] = useState<Bot | null>(null)
   const [session, setSession] = useState<Session | null>(null)
   const [delta, setDelta] = useState<number | null>(null)
   const [reviewGame, setReviewGame] = useState<LocalGame | null>(null)
@@ -180,6 +184,7 @@ function Shell({
       setReviewGame(null)
       setReviewBot(null)
       setReactionOverride(null)
+      setSetupBot(null)
       setView('game')
       setSession({
         game,
@@ -281,7 +286,7 @@ function Shell({
   const leaveGame = () => {
     busyRef.current = false
     setSession(null)
-    setView('home')
+    setView('play')
   }
 
   const resignGame = () => {
@@ -292,9 +297,8 @@ function Shell({
     finishGame(next, session.bot)
   }
 
-  const chat = (emoji: string) => {
-    const reply = chatReply(emoji, lang)
-    setReactionOverride(`${emoji}  ${reply}`)
+  const chat = (key: string) => {
+    setReactionOverride(chatReply(key, lang))
   }
 
   const openReview = useCallback(
@@ -353,7 +357,7 @@ function Shell({
     if (!reviewGame) return
     if (!window.confirm(t('history.deleteQuestion'))) return
     setState((current) => removeSavedGame(current, reviewGame.id))
-    setView('home')
+    setView('play')
     setReviewGame(null)
   }
 
@@ -380,39 +384,57 @@ function Shell({
   return (
     <div className="app-shell">
       <header className="topbar">
-        <button className="brand" onClick={() => setView('home')}>
-          <span className="brand-mark" aria-hidden="true">
-            ♞
-          </span>
+        <button className="brand" onClick={() => setView('play')}>
+          <BrandMark />
           <span className="brand-name">Chesskers</span>
         </button>
         <nav>
-          <button className={view === 'home' ? 'on' : ''} onClick={() => setView('home')}>
+          <button
+            className={view === 'play' || view === 'setup' ? 'on' : ''}
+            onClick={() => setView('play')}
+          >
             <Swords size={15} /> {t('nav.play')}
           </button>
-          <button className={view === 'history' ? 'on' : ''} onClick={() => setView('history')}>
-            {t('nav.history')}
+          <button className={view === 'profile' ? 'on' : ''} onClick={() => setView('profile')}>
+            <TrendingUp size={15} /> {t('nav.profile')}
+          </button>
+          <button
+            className={view === 'history' || view === 'review' ? 'on' : ''}
+            onClick={() => setView('history')}
+          >
+            <BookOpen size={15} /> {t('nav.history')}
             {state.games.length > 0 && <i className="nav-count">{state.games.length}</i>}
           </button>
           <button className={view === 'settings' ? 'on' : ''} onClick={() => setView('settings')}>
-            <SettingsIcon size={15} /> {t('nav.settings')}
+            <SlidersHorizontal size={15} /> {t('nav.settings')}
           </button>
         </nav>
-        <span className="elo-chip" title={t('home.elo')}>
-          <Trophy size={14} /> {state.elo.rating}
-        </span>
+        <button className="elo-chip" onClick={() => setView('profile')} title={t('home.elo')}>
+          {t('home.eloShort')} <strong>{state.elo.rating}</strong>
+        </button>
       </header>
 
       <main>
-        {view === 'home' && (
-          <HomeView
+        {view === 'play' && (
+          <PlayView
             elo={state.elo}
-            saved={state.games}
-            pieces={settings.pieces}
-            onStart={start}
-            onOpenSaved={openSaved}
+            onPick={(bot) => {
+              setSetupBot(bot)
+              setView('setup')
+            }}
           />
         )}
+
+        {view === 'setup' && setupBot && (
+          <SetupView
+            bot={setupBot}
+            pieces={settings.pieces}
+            onStart={(color) => start(setupBot, color)}
+            onBack={() => setView('play')}
+          />
+        )}
+
+        {view === 'profile' && <ProfileView elo={state.elo} saved={state.games} />}
 
         {view === 'game' && session && (
           <GameView
@@ -427,7 +449,7 @@ function Shell({
             onNewGame={leaveGame}
             onReview={() => openReview(session.game, session.bot, null)}
             onChat={chat}
-            onDismissResult={() => setView('home')}
+            onDismissResult={() => setView('play')}
           />
         )}
 
@@ -444,7 +466,7 @@ function Shell({
             onPreset={setPreset}
             onStart={() => void startReview()}
             onCancel={cancelReview}
-            onBack={() => setView(session ? 'game' : 'home')}
+            onBack={() => setView(session ? 'game' : 'play')}
             onDelete={deleteReviewGame}
             onExport={() => exportPgn(reviewGame)}
           />
@@ -476,7 +498,7 @@ function Shell({
               if (!window.confirm(t('settings.clearQuestion'))) return
               setState(clearAllState())
               setSession(null)
-              setView('home')
+              setView('play')
             }}
           />
         )}
