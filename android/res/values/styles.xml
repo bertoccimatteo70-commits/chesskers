@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Paper window from the first frame: no white flash before the WebView
+         paints, and system bars that match the app's paper colour. -->
+    <style name="Theme.Chesskers" parent="@android:style/Theme.DeviceDefault.Light.NoActionBar">
+        <item name="android:windowBackground">#EEF0E7</item>
+        <item name="android:statusBarColor">#EEF0E7</item>
+        <item name="android:navigationBarColor">#EEF0E7</item>
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:windowLightNavigationBar">true</item>
+        <item name="android:windowActionModeOverlay">true</item>
+        <item name="android:windowNoTitle">true</item>
+        <item name="android:colorAccent">#1C221B</item>
+    </style>
+</resources>
