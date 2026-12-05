@@ -86,18 +86,19 @@ export function quip(
   return pool[index] ?? pool[0] ?? '…'
 }
 
-export const QUICK_CHAT = ['👍', '😅', '🤔', '🔥', '😭', '🤝'] as const
+// Four short phrases: the same job as the emoji row, without turning the
+// board into a chat app.
+export const QUICK_CHAT = ['nice', 'oops', 'think', 'gg'] as const
+export type QuickChat = (typeof QUICK_CHAT)[number]
 
-export function chatReply(emoji: string, lang: 'it' | 'en'): string {
+export function chatReply(key: string, lang: 'it' | 'en'): string {
   const replies: Record<string, [string, string]> = {
-    '👍': ['Grazie!', 'Thanks!'],
-    '😅': ['Tutto bene?', 'Everything alright?'],
-    '🤔': ['Pensa bene alla prossima.', 'Think hard about the next one.'],
-    '🔥': ['Ti stai accendendo.', 'You are heating up.'],
-    '😭': ['Non mollare.', 'Do not give up.'],
-    '🤝': ['Buona partita.', 'Good game.'],
+    nice: ['Grazie!', 'Thanks!'],
+    oops: ['Tutto bene?', 'Everything alright?'],
+    think: ['Pensa bene alla prossima.', 'Think hard about the next one.'],
+    gg: ['Buona partita.', 'Good game.'],
   }
-  const reply = replies[emoji] ?? replies['🤝']
+  const reply = replies[key] ?? replies.gg
   return lang === 'it' ? reply[0] : reply[1]
 }
 
