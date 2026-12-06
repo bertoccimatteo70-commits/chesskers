@@ -27,7 +27,7 @@ jobs:
           curl -fsSL --retry 3 --max-time 120 "$BUNDLE_URL" -o /tmp/chesskers-release.patch.gz
           gzip -t /tmp/chesskers-release.patch.gz
           gzip -dc /tmp/chesskers-release.patch.gz > /tmp/chesskers-release.patch
-          git apply --whitespace=nowarn /tmp/chesskers-release.patch
+          git apply --whitespace=nowarn --exclude=.github/workflows/android-apk.yml /tmp/chesskers-release.patch
           rm .github/workflows/apply-source-bundle.yml
           git config user.name "Chesskers release bot"
           git config user.email "actions@users.noreply.github.com"
