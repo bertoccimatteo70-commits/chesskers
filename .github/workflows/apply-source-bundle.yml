@@ -1,0 +1,39 @@
+name: Apply source bundle
+
+on:
+  workflow_dispatch:
+    inputs:
+      payload:
+        description: Base64 gzip tarball of the release source
+        required: true
+
+permissions:
+  contents: write
+
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - name: Apply the bundle on main
+        env:
+          BUNDLE: ${{ inputs.payload }}
+        run: |
+          set -euo pipefail
+          printf '%s' "$BUNDLE" | base64 -d > /tmp/chesskers-src.tar.gz
+          tar -tzf /tmp/chesskers-src.tar.gz > /dev/null
+          tar -xzf /tmp/chesskers-src.tar.gz -C .
+          rm .github/workflows/apply-source-bundle.yml
+          git config user.name "Chesskers release bot"
+          git config user.email "actions@users.noreply.github.com"
+          git add -A
+          if git diff --cached --quiet; then
+            echo "Nothing to commit"
+            exit 0
+          fi
+          git commit -m "Release v0.1.2: in-app dialogs, engine recovery, varied bots, review polish"
+          git push origin HEAD:main
