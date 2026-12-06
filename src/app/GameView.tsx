@@ -11,7 +11,8 @@ import {
   type LocalGame,
 } from '../game/chessGame'
 import { openingName } from '../game/openings'
-import { CLASS_META, type MoveClass } from '../review/classify'
+import { Chess } from 'chess.js'
+import { CLASS_META, materialFor, type MoveClass } from '../review/classify'
 import { Board } from './Board'
 import { EvalBar, formatEval } from './EvalBar'
 import { MoveList } from './MoveList'
@@ -58,7 +59,11 @@ export function GameView({
   const { t } = useI18n()
   const { game, bot } = session
   const listRef = useRef<HTMLDivElement>(null)
+  const closeRef = useRef<HTMLButtonElement>(null)
   const [sheet, setSheet] = useState(false)
+  const [mobile, setMobile] = useState(
+    () => typeof window !== 'undefined' && window.matchMedia('(max-width: 860px)').matches,
+  )
   const humanColor = game.humanColor
   const ply = game.sans.length
   const evalCp = game.evals[ply] ?? null
@@ -73,11 +78,38 @@ export function GameView({
   const meta = session.badge ? CLASS_META[session.badge.cls] : null
   const humanTurn =
     !game.result && !session.thinking && ply % 2 === (humanColor === 'w' ? 0 : 1)
+  const piecesOnBoard = new Chess(game.fens[ply]).board().flat().filter((piece) => piece !== null)
+  const whiteEdge =
+    materialFor(piecesOnBoard, 'w') - materialFor(piecesOnBoard, 'b')
+  const botColor = humanColor === 'w' ? 'b' : 'w'
+  const botEdge = botColor === 'w' ? whiteEdge : -whiteEdge
 
   useEffect(() => {
     const node = listRef.current
     if (node) node.scrollTop = node.scrollHeight
   }, [game.sans.length])
+
+  useEffect(() => {
+    const query = window.matchMedia('(max-width: 860px)')
+    const update = () => setMobile(query.matches)
+    update()
+    query.addEventListener('change', update)
+    return () => query.removeEventListener('change', update)
+  }, [])
+
+  useEffect(() => {
+    if (game.result) setSheet(false)
+  }, [game.result])
+
+  useEffect(() => {
+    if (!sheet) return
+    closeRef.current?.focus()
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setSheet(false)
+    }
+    document.addEventListener('keydown', onKey)
+    return () => document.removeEventListener('keydown', onKey)
+  }, [sheet])
 
   return (
     <div className={`game-layout ${sheet ? 'sheet-open' : ''}`}>
@@ -96,6 +128,11 @@ export function GameView({
               {t('home.botRating', { rating: bot.rating })} · {t(`style.${bot.style}`)}
             </span>
           </div>
+          {botEdge > 0 && (
+            <span className="material-edge" aria-label={`+${Math.round(botEdge / 100)}`}>
+              +{Math.round(botEdge / 100)}
+            </span>
+          )}
           {session.thinking && (
             <span className="thinking">
               <LoaderCircle size={15} className="spin" />
@@ -142,12 +179,18 @@ export function GameView({
               })}
             </span>
           </div>
+          {whiteEdge !== 0 && humanColor === (whiteEdge > 0 ? 'w' : 'b') && (
+            <span className="material-edge" aria-label={`+${Math.round(Math.abs(whiteEdge) / 100)}`}>
+              +{Math.round(Math.abs(whiteEdge) / 100)}
+            </span>
+          )}
           {humanTurn && <span className="turn-pill">{t('game.yourMove')}</span>}
         </div>
 
         <button
           className="sheet-toggle"
           aria-expanded={sheet}
+          aria-controls="game-panel"
           onClick={() => setSheet((open) => !open)}
         >
           <span>
@@ -155,14 +198,7 @@ export function GameView({
             {opening && <em className="opening-tag">{opening}</em>}
           </span>
           <em className="eval-readout">{formatEval(evalCp)}</em>
-          <Flag
-            size={15}
-            className="sheet-flag"
-            onClick={(event) => {
-              event.stopPropagation()
-              onResign()
-            }}
-          />
+          <Flag size={15} className="sheet-flag" aria-hidden="true" />
         </button>
 
         {outcome && (
@@ -204,10 +240,23 @@ export function GameView({
         )}
       </div>
 
-      <aside className="side-panel" aria-label={t('game.moves')}>
+      <aside
+        id="game-panel"
+        className="side-panel"
+        aria-label={t('game.moves')}
+        aria-hidden={mobile && !sheet ? true : undefined}
+        inert={mobile && !sheet ? true : undefined}
+        role={mobile ? 'dialog' : undefined}
+        aria-modal={mobile && sheet ? true : undefined}
+      >
         <div className="sheet-head">
           <span className="sheet-handle" aria-hidden="true" />
-          <button className="icon-button sheet-close" onClick={() => setSheet(false)} aria-label={t('common.close')}>
+          <button
+            ref={closeRef}
+            className="icon-button sheet-close"
+            onClick={() => setSheet(false)}
+            aria-label={t('common.close')}
+          >
             <X size={16} />
           </button>
         </div>
@@ -249,7 +298,7 @@ export function GameView({
           />
         </div>
 
-        <div className="reaction-row" aria-label={t('game.reactions')}>
+        <div className="reaction-row" role="group" aria-label={t('game.reactions')}>
           {QUICK_CHAT.map((key) => (
             <button key={key} onClick={() => onChat(key)}>
               {t(`reaction.${key}`)}
@@ -257,7 +306,14 @@ export function GameView({
           ))}
         </div>
       </aside>
-      {sheet && <button className="sheet-scrim" onClick={() => setSheet(false)} aria-label={t('common.close')} />}
+      {sheet && (
+        <button
+          className="sheet-scrim"
+          onClick={() => setSheet(false)}
+          aria-label={t('common.close')}
+          tabIndex={-1}
+        />
+      )}
     </div>
   )
 }

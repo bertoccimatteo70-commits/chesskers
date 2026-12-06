@@ -46,7 +46,7 @@ echo "== resources and manifest =="
   --manifest "$ROOT/android/AndroidManifest.xml" \
   -A "$OUT/assets" --auto-add-overlay \
   --min-sdk-version 24 --target-sdk-version 34 \
-  --version-code 2 --version-name 0.1.1 \
+  --version-code 3 --version-name 0.1.2 \
   "$OUT/res.zip"
 
 echo "== java and dex =="
@@ -68,6 +68,6 @@ fi
 
 echo "== sign =="
 "$BT/apksigner" sign --ks "$KEYSTORE" --ks-pass pass:chesskers --key-pass pass:chesskers \
-  --out "$ROOT/apk/chesskers-0.1.1.apk" "$OUT/aligned.apk"
-"$BT/apksigner" verify --print-certs "$ROOT/apk/chesskers-0.1.1.apk"
-ls -lh "$ROOT/apk/chesskers-0.1.1.apk"
+  --out "$ROOT/apk/chesskers-0.1.2.apk" "$OUT/aligned.apk"
+"$BT/apksigner" verify --print-certs "$ROOT/apk/chesskers-0.1.2.apk"
+ls -lh "$ROOT/apk/chesskers-0.1.2.apk"

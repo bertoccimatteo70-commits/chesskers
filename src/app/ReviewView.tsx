@@ -24,6 +24,7 @@ import {
 } from '../review/run'
 import { CLASS_META, MOVE_CLASSES, type MoveClass } from '../review/classify'
 import { Board } from './Board'
+import { EvalBar } from './EvalBar'
 import { MoveList } from './MoveList'
 import type { BoardTheme, PieceSet } from '../theme/themes'
 
@@ -44,6 +45,8 @@ export function ReviewView({
   onBack,
   onDelete,
   onExport,
+  error,
+  onRetry,
 }: {
   game: LocalGame
   bot: Bot
@@ -59,6 +62,8 @@ export function ReviewView({
   onBack: () => void
   onDelete: () => void
   onExport: () => void
+  error?: string | null
+  onRetry?: () => void
 }) {
   const { t } = useI18n()
   const [ply, setPly] = useState(game.sans.length)
@@ -119,6 +124,7 @@ export function ReviewView({
           </button>
         </div>
         <div className="board-with-eval review-board">
+          <EvalBar cp={review?.evals[ply] ?? game.evals[ply] ?? null} />
           <Board
             fen={game.fens[ply]}
             sans={game.sans.slice(0, ply)}
@@ -143,19 +149,19 @@ export function ReviewView({
           />
         </div>
         <div className="review-nav">
-          <button className="icon-button" onClick={() => go(0)} aria-label="Start">
+          <button className="icon-button" onClick={() => go(0)} aria-label={t('review.first')}>
             <ChevronFirst size={16} />
           </button>
-          <button className="icon-button" onClick={() => go(ply - 1)} aria-label="Back">
+          <button className="icon-button" onClick={() => go(ply - 1)} aria-label={t('review.prev')}>
             <ChevronLeft size={16} />
           </button>
-          <span className="ply-count">
+          <span className="ply-count" aria-live="polite">
             {ply}/{total}
           </span>
-          <button className="icon-button" onClick={() => go(ply + 1)} aria-label="Next">
+          <button className="icon-button" onClick={() => go(ply + 1)} aria-label={t('review.next')}>
             <ChevronRight size={16} />
           </button>
-          <button className="icon-button" onClick={() => go(total)} aria-label="End">
+          <button className="icon-button" onClick={() => go(total)} aria-label={t('review.last')}>
             <ChevronLast size={16} />
           </button>
         </div>
@@ -165,16 +171,28 @@ export function ReviewView({
         <div className="panel-head">
           <span className="panel-title">{t('review.title')}</span>
           <div className="panel-actions">
-            <button className="icon-button" onClick={onExport} title={t('review.pgn')}>
+            <button className="icon-button" onClick={onExport} title={t('review.pgn')} aria-label={t('review.pgn')}>
               <Download size={15} />
             </button>
-            <button className="icon-button danger" onClick={onDelete} title={t('review.delete')}>
+            <button className="icon-button danger" onClick={onDelete} title={t('review.delete')} aria-label={t('review.delete')}>
               <Trash2 size={15} />
             </button>
           </div>
         </div>
 
-        {!review && !running && (
+        {error && !running && (
+          <div className="notice review-error" role="alert">
+            <strong>{t('review.engineTitle')}</strong>
+            <p>{error}</p>
+            {onRetry && (
+              <button className="primary wide" onClick={onRetry}>
+                <Search size={15} /> {t('review.retry')}
+              </button>
+            )}
+          </div>
+        )}
+
+        {!review && !running && !error && (
           <div className="review-start">
             <p className="muted">{t('settings.preset.hint')}</p>
             <div className="segmented">
@@ -243,9 +261,16 @@ export function ReviewView({
               </div>
               <div className="counts">
                 {MOVE_CLASSES.filter((cls) => review.counts[cls] > 0).map((cls) => (
-                  <span key={cls} className="count" style={{ color: CLASS_META[cls].color }}>
+                  <span
+                    key={cls}
+                    className="count"
+                    style={{ color: CLASS_META[cls].color }}
+                    title={t(`cls.${cls}`)}
+                    aria-label={`${t(`cls.${cls}`)}: ${review.counts[cls]}`}
+                  >
                     <i>{CLASS_META[cls].symbol}</i>
-                    {review.counts[cls]}
+                    <span className="count-label">{t(`cls.${cls}`)}</span>
+                    <b>{review.counts[cls]}</b>
                   </span>
                 ))}
               </div>
@@ -262,7 +287,13 @@ export function ReviewView({
               </span>
             </div>
 
-            <EvalGraph evals={review.evals} humanColor={game.humanColor} current={ply} onPick={go} />
+            <EvalGraph
+              evals={review.evals}
+              humanColor={game.humanColor}
+              current={ply}
+              onPick={go}
+              label={t('review.graph')}
+            />
 
             {move && (
               <div className="move-detail">
@@ -334,11 +365,13 @@ function EvalGraph({
   humanColor,
   current,
   onPick,
+  label,
 }: {
   evals: (number | null)[]
   humanColor: 'w' | 'b'
   current: number
   onPick: (ply: number) => void
+  label: string
 }) {
   const points = evals.map((cp, index) => {
     void humanColor
@@ -355,7 +388,7 @@ function EvalGraph({
       className="eval-graph"
       viewBox={`0 0 ${WIDTH} ${HEIGHT}`}
       role="img"
-      aria-label="Grafico della valutazione"
+      aria-label={label}
       onClick={(event) => {
         const rect = event.currentTarget.getBoundingClientRect()
         const ratio = (event.clientX - rect.left) / rect.width

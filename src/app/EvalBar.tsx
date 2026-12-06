@@ -15,7 +15,7 @@ export function formatEval(cp: number | null, mate: number | null = null): strin
 export function EvalBar({ cp, mate = null }: { cp: number | null; mate?: number | null }) {
   const white = mate !== null ? (mate > 0 ? 100 : 0) : evalShare(cp)
   return (
-    <div className="eval-bar" aria-label="Valutazione">
+    <div className="eval-bar" role="img" aria-label="Valutazione">
       <div className="eval-white" style={{ height: `${white}%` }} />
       <span className="eval-label">{formatEval(cp, mate)}</span>
     </div>

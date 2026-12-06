@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useRef, useState, type Dispatch, type SetStateAction } from 'react'
-import { BookOpen, ChevronLeft, Swords, TrendingUp, SlidersHorizontal } from 'lucide-react'
+import { BookOpen, Swords, TrendingUp, SlidersHorizontal } from 'lucide-react'
 import { Chess, type Color, type Square } from 'chess.js'
 import { I18nProvider, useI18n } from '../i18n'
 import { botById, type Bot } from '../bots/bots'
-import { botOptions, chooseMove } from '../bots/chooseMove'
+import { avoidRepetition, botOptions, chooseMove } from '../bots/chooseMove'
 import { chatReply, quip } from '../bots/quips'
 import { applyResult, type EloState } from '../game/elo'
 import {
@@ -19,7 +19,7 @@ import {
   type LocalGame,
 } from '../game/chessGame'
 import { isBookMove, pickBookMove } from '../game/openings'
-import { engine, type Line, type SearchResult } from '../engine/stockfish'
+import { engine, resetEngine, type Line, type SearchResult } from '../engine/stockfish'
 import {
   classifyMove,
   materialFor,
@@ -47,6 +47,7 @@ import {
 import { emptyElo } from '../game/elo'
 import { themeById } from '../theme/themes'
 import { BrandMark } from './BrandMark'
+import { Dialog } from './Dialog'
 import { GameView, type Session } from './GameView'
 import { HistoryView } from './HistoryView'
 import { PlayView } from './PlayView'
@@ -57,6 +58,14 @@ import { SettingsView } from './SettingsView'
 
 type View = 'play' | 'setup' | 'game' | 'review' | 'history' | 'profile' | 'settings'
 type PreAnalysis = { ply: number; win: number; bestWin: number; best: string | null; secondWin: number | null }
+type PromptState = {
+  title: string
+  message: string
+  confirmLabel: string
+  cancelLabel: string
+  danger?: boolean
+  onConfirm: () => void
+}
 
 function viewFromHistory(): View {
   const state = history.state as { view?: View } | null
@@ -101,8 +110,12 @@ function Shell({
   const [preset, setPreset] = useState<BudgetPreset>(state.settings.preset)
   const [reactionOverride, setReactionOverride] = useState<string | null>(null)
   const [toast, setToast] = useState<string | null>(null)
-  const [leavePrompt, setLeavePrompt] = useState(false)
+  const [prompt, setPrompt] = useState<PromptState | null>(null)
+  const [engineError, setEngineError] = useState(false)
+  const [reviewError, setReviewError] = useState<string | null>(null)
   const abortRef = useRef<AbortController | null>(null)
+  const generationRef = useRef(0)
+  const requestLeaveRef = useRef<() => void>(() => undefined)
   const preRef = useRef<PreAnalysis | null>(null)
   const busyRef = useRef(false)
   const viewRef = useRef<View>(view)
@@ -130,7 +143,7 @@ function Shell({
       if (viewRef.current === 'game' && next !== 'game' && current && !current.game.result) {
         // Never drop a game in progress because of a stray Back press.
         history.pushState({ view: 'game' }, '')
-        setLeavePrompt(true)
+        requestLeaveRef.current()
         return
       }
       viewRef.current = next
@@ -183,13 +196,15 @@ function Shell({
 
   const botTurn = useCallback(
     async (game: LocalGame, bot: Bot) => {
+      const generation = generationRef.current
       const ply = game.sans.length
       const botColor: Color = game.humanColor === 'w' ? 'b' : 'w'
       let uci: string | null = null
+      try {
 
       // A little opening book keeps games from starting with the same engine
       // line every time. It is only a suggestion: the move must be legal.
-      if (ply < 6 && bot.rating >= 575 && Math.random() < 0.65) {
+      if (ply < 8 && Math.random() < (bot.rating < 900 ? 0.4 : 0.7)) {
         const san = pickBookMove(game.sans)
         if (san) {
           const found = chessAt(game)
@@ -208,6 +223,9 @@ function Shell({
         uci = chooseMove(bot, legal, result)
         uci = avoidRepetition(game, uci, legal, result)
       }
+      // A resignation, a new game or leaving the screen bumps the generation.
+      // Anything that finishes after that must not touch the session.
+      if (generation !== generationRef.current) return
 
       const assessment = result ? assess(game, bot, result, preRef.current, lang) : null
       let next = game
@@ -237,6 +255,8 @@ function Shell({
         else if (cp < -150) extra = quip(bot, 'losing', lang, ply)
       }
 
+      if (generation !== generationRef.current) return
+      setEngineError(false)
       setSession((current) =>
         current
           ? {
@@ -250,6 +270,14 @@ function Shell({
       )
       busyRef.current = false
       if (moved.result) finishGame(moved, bot)
+      } catch {
+        if (generation !== generationRef.current) return
+        busyRef.current = false
+        setSession((current) =>
+          current ? { ...current, thinking: false } : current,
+        )
+        setEngineError(true)
+      }
     },
     [finishGame, lang],
   )
@@ -259,6 +287,8 @@ function Shell({
       const humanColor: Color =
         color === 'random' ? (Math.random() < 0.5 ? 'w' : 'b') : color
       const game = startGame(bot.id, humanColor)
+      generationRef.current += 1
+      setEngineError(false)
       engine().newGame()
       preRef.current = null
       setDelta(null)
@@ -367,24 +397,64 @@ function Shell({
   ])
 
   const leaveGame = () => {
+    generationRef.current += 1
     engine().stop()
     busyRef.current = false
     sessionRef.current = null
     setSession(null)
+    setPrompt(null)
+    setEngineError(false)
     go('play', true)
   }
 
-  const confirmLeave = () => {
-    setLeavePrompt(false)
-    leaveGame()
+  const requestLeave = () => {
+    setPrompt({
+      title: t('game.leaveTitle'),
+      message: t('game.leaveQuestion'),
+      confirmLabel: t('game.leave'),
+      cancelLabel: t('game.keepPlaying'),
+      danger: true,
+      onConfirm: leaveGame,
+    })
+  }
+  requestLeaveRef.current = requestLeave
+
+  /** Ends the game immediately; any search still running is now irrelevant. */
+  const doResign = () => {
+    const current = sessionRef.current
+    if (!current || current.game.result) return
+    generationRef.current += 1
+    engine().stop()
+    busyRef.current = false
+    const next = resign(current.game)
+    setSession({ ...current, game: next, thinking: false })
+    finishGame(next, current.bot)
   }
 
   const resignGame = () => {
     if (!session || session.game.result) return
-    if (!window.confirm(t('game.resignQuestion'))) return
-    const next = resign(session.game)
-    setSession({ ...session, game: next })
-    finishGame(next, session.bot)
+    setPrompt({
+      title: t('game.resignQuestion'),
+      message: t('game.resignBody'),
+      confirmLabel: t('game.resignYes'),
+      cancelLabel: t('game.keepPlaying'),
+      danger: true,
+      onConfirm: doResign,
+    })
+  }
+
+  /** Recreate the worker and resume the bot turn that failed. */
+  const retryEngine = () => {
+    setEngineError(false)
+    resetEngine()
+    const current = sessionRef.current
+    if (!current || current.game.result) return
+    const botToMove =
+      current.game.sans.length % 2 === (current.game.humanColor === 'w' ? 1 : 0)
+    if (!botToMove) return
+    busyRef.current = true
+    setSession({ ...current, thinking: true })
+    void botTurn(current.game, current.bot)
   }
 
   const chat = (key: string) => {
@@ -398,6 +468,7 @@ function Shell({
       setReview(existing)
       setProgress(null)
       setRunning(false)
+      setReviewError(null)
       setPreset(state.settings.preset)
       go('review')
     },
@@ -415,6 +486,7 @@ function Shell({
     setRunning(true)
     setProgress(null)
     setReview(null)
+    setReviewError(null)
     try {
       const result = await runReview(engine(), {
         game: reviewGame,
@@ -431,7 +503,14 @@ function Shell({
       }))
       if (result.partial) setToast(t('review.cancelled', { done: result.analyzed, total: result.total }))
     } catch {
-      setToast(t('review.empty'))
+      if (controller.signal.aborted) {
+        setReviewError(null)
+      } else {
+        // A broken worker would otherwise leave the review button spinning
+        // forever. Reset it so a retry starts from a clean process.
+        resetEngine()
+        setReviewError(t('review.engineError'))
+      }
     } finally {
       setRunning(false)
       abortRef.current = null
@@ -445,10 +524,19 @@ function Shell({
 
   const deleteReviewGame = () => {
     if (!reviewGame) return
-    if (!window.confirm(t('history.deleteQuestion'))) return
-    setState((current) => removeSavedGame(current, reviewGame.id))
-    setReviewGame(null)
-    go('play')
+    const id = reviewGame.id
+    setPrompt({
+      title: t('history.deleteQuestion'),
+      message: t('review.deleteBody'),
+      confirmLabel: t('review.delete'),
+      cancelLabel: t('common.cancel'),
+      danger: true,
+      onConfirm: () => {
+        setState((current) => removeSavedGame(current, id))
+        setReviewGame(null)
+        go('play')
+      },
+    })
   }
 
   const exportPgn = (game: LocalGame) => {
@@ -487,11 +575,11 @@ function Shell({
   return (
     <div className={`app-shell view-${view}`} data-view={view}>
       <header className="topbar">
-        <button className="brand" onClick={() => go('play')}>
-          <BrandMark />
+        <button className="brand" onClick={() => go('play')} aria-label="Chesskers">
+          <BrandMark decorative />
           <span className="brand-name">Chesskers</span>
         </button>
-        <nav aria-label={t('nav.play')}>
+        <nav aria-label={t('nav.sections')}>
           {tabs.map(({ view: target, icon: Icon, label }) => (
             <button key={target} className={tabOn(target) ? 'on' : ''} onClick={() => go(target)}>
               <Icon size={15} /> {label}
@@ -518,7 +606,7 @@ function Shell({
             onReview={() => openReview(session.game, session.bot, null)}
             onChat={chat}
             onDismissResult={leaveGame}
-            onBack={() => setLeavePrompt(true)}
+            onBack={requestLeave}
           />
         </main>
       ) : (
@@ -560,6 +648,8 @@ function Shell({
               onBack={() => go(session ? 'game' : 'history')}
               onDelete={deleteReviewGame}
               onExport={() => exportPgn(reviewGame)}
+              error={reviewError}
+              onRetry={() => void startReview()}
             />
           )}
 
@@ -568,8 +658,15 @@ function Shell({
               entries={state.games}
               onOpen={openSaved}
               onDelete={(entry) => {
-                if (!window.confirm(t('history.deleteQuestion'))) return
-                setState((current) => removeSavedGame(current, entry.game.id))
+                setPrompt({
+                  title: t('history.deleteQuestion'),
+                  message: t('review.deleteBody'),
+                  confirmLabel: t('history.delete'),
+                  cancelLabel: t('common.cancel'),
+                  danger: true,
+                  onConfirm: () =>
+                    setState((current) => removeSavedGame(current, entry.game.id)),
+                })
               }}
               onExport={(entry) => exportPgn(entry.game)}
             />
@@ -583,20 +680,52 @@ function Shell({
               engineLabel={engine().version}
               debug={import.meta.env.DEV || new URLSearchParams(location.search).has('debug')}
               game={session?.game ?? state.games[0]?.game ?? null}
-              onClearGames={() => setState((current) => clearGames(current))}
-              onClearElo={() => setState((current) => ({ ...current, elo: resetElo() }))}
+              onClearGames={() =>
+                setPrompt({
+                  title: t('settings.clearGames'),
+                  message: t('settings.clearGamesQuestion'),
+                  confirmLabel: t('settings.clearGames'),
+                  cancelLabel: t('common.cancel'),
+                  danger: true,
+                  onConfirm: () => setState((current) => clearGames(current)),
+                })
+              }
+              onClearElo={() =>
+                setPrompt({
+                  title: t('settings.clearElo'),
+                  message: t('settings.clearEloQuestion'),
+                  confirmLabel: t('settings.clearElo'),
+                  cancelLabel: t('common.cancel'),
+                  danger: true,
+                  onConfirm: () => setState((current) => ({ ...current, elo: resetElo() })),
+                })
+              }
               onClearAll={() => {
-                if (!window.confirm(t('settings.clearQuestion'))) return
-                setState(clearAllState())
-                setSession(null)
-                go('play')
+                setPrompt({
+                  title: t('settings.clearAll'),
+                  message: t('settings.clearQuestion'),
+                  confirmLabel: t('settings.clearAll'),
+                  cancelLabel: t('common.cancel'),
+                  danger: true,
+                  onConfirm: () => {
+                    generationRef.current += 1
+                    engine().stop()
+                    sessionRef.current = null
+                    setState(clearAllState())
+                    setSession(null)
+                    setReview(null)
+                    setReviewGame(null)
+                    setEngineError(false)
+                    go('play')
+                  },
+                })
               }}
             />
           )}
         </main>
       )}
 
-      <nav className="tabbar" aria-label={t('nav.play')}>
+      <nav className="tabbar" aria-label={t('nav.sections')}>
         {tabs.map(({ view: target, icon: Icon, label, count }) => (
           <button
             key={target}
@@ -620,54 +749,34 @@ function Shell({
         </div>
       )}
 
-      {leavePrompt && (
-        <div className="modal-backdrop" role="dialog" aria-modal="true" aria-label={t('game.leaveTitle')}>
-          <div className="modal">
-            <h2>{t('game.leaveTitle')}</h2>
-            <p className="muted small">{t('game.leaveQuestion')}</p>
-            <div className="modal-actions">
-              <button className="ghost" onClick={() => setLeavePrompt(false)}>
-                <ChevronLeft size={15} /> {t('game.keepPlaying')}
-              </button>
-              <button className="primary" onClick={confirmLeave}>
-                {t('game.leave')}
-              </button>
-            </div>
-          </div>
-        </div>
+      {prompt && (
+        <Dialog
+          title={prompt.title}
+          message={prompt.message}
+          confirmLabel={prompt.confirmLabel}
+          cancelLabel={prompt.cancelLabel}
+          danger={prompt.danger}
+          onCancel={() => setPrompt(null)}
+          onConfirm={() => {
+            const action = prompt.onConfirm
+            setPrompt(null)
+            action()
+          }}
+        />
+      )}
+
+      {engineError && (
+        <Dialog
+          title={t('engine.errorTitle')}
+          message={t('engine.errorBody')}
+          confirmLabel={t('engine.retry')}
+          cancelLabel={t('game.leave')}
+          onConfirm={retryEngine}
+          onCancel={leaveGame}
+        />
       )}
     </div>
   )
-}
-
-/** Replaces a move that walks into a third repetition with a near-equal one. */
-function avoidRepetition(
-  game: LocalGame,
-  uci: string | null,
-  legal: string[],
-  result: SearchResult | null,
-): string | null {
-  if (!uci) return uci
-  const probe = chessAt(game)
-  try {
-    probe.move({
-      from: uci.slice(0, 2) as Square,
-      to: uci.slice(2, 4) as Square,
-      promotion: uci.length === 5 ? uci[4] : undefined,
-    })
-  } catch {
-    return uci
-  }
-  if (!probe.isThreefoldRepetition()) return uci
-  const scores = new Map<string, number>()
-  for (const line of result?.lines ?? []) {
-    if (line.pv[0]) scores.set(line.pv[0], scoreToCp(line.cp, line.mate))
-  }
-  const best = result?.lines[0] ? scoreToCp(result.lines[0].cp, result.lines[0].mate) : 0
-  const alternative = legal.find(
-    (candidate) => candidate !== uci && best - (scores.get(candidate) ?? best) <= 80,
-  )
-  return alternative ?? uci
 }
 
 /** Classifies the human's last move from two evals the game already measured. */

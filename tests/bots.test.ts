@@ -1,7 +1,18 @@
 import { describe, expect, test } from 'vitest'
+import { Chess } from 'chess.js'
 import { BOTS, botById, isMonotonic } from '../src/bots/bots'
-import { botOptions, chooseMove } from '../src/bots/chooseMove'
+import { avoidRepetition, botOptions, chooseMove } from '../src/bots/chooseMove'
 import { quip } from '../src/bots/quips'
+import { playUci, startGame } from '../src/game/chessGame'
+import type { Line, SearchResult } from '../src/engine/stockfish'
+
+const line = (uci: string, cp: number): Line => ({
+  multipv: 1,
+  pv: [uci],
+  depth: 12,
+  cp,
+  mate: null,
+})
 
 describe('bot roster', () => {
   test('has twelve bots with unique ids and ascending ratings', () => {
@@ -27,9 +38,47 @@ describe('bot roster', () => {
     for (const bot of BOTS) {
       const options = botOptions(bot)
       expect(options.movetime).toBe(bot.search.movetime)
+      expect(options.multiPv).toBeGreaterThanOrEqual(4)
       if (bot.search.limitElo === undefined) expect(options.skill).toBe(bot.search.skill)
       else expect(options.skill).toBeUndefined()
     }
+  })
+
+  test('the weighted draw can reach every scored line, not only the first', () => {
+    const bot = botById('marco')
+    const result: SearchResult = {
+      lines: [line('e2e4', 0), line('d2d4', 10), line('g1f3', 20), line('b1c3', 30)],
+      bestMove: 'e2e4',
+      depth: 12,
+      timeMs: 1,
+    }
+    expect(chooseMove(bot, ['e2e4', 'd2d4', 'g1f3', 'b1c3'], result, () => 0)).toBe('e2e4')
+    expect(chooseMove(bot, ['e2e4', 'd2d4', 'g1f3', 'b1c3'], result, () => 0.999)).toBe('b1c3')
+  })
+
+  test('repetition avoidance only considers moves the engine actually scored', () => {
+    let game = startGame('ada', 'w')
+    const replay = new Chess()
+    for (const san of ['Nf3', 'Nf6', 'Ng1', 'Ng8', 'Nf3', 'Nf6', 'Ng1']) {
+      const move = replay.move(san)
+      game = playUci(game, `${move.from}${move.to}`)!
+    }
+    const result: SearchResult = {
+      lines: [line('f6g8', 0), line('e7e5', -20)],
+      bestMove: 'f6g8',
+      depth: 12,
+      timeMs: 1,
+    }
+    // a7a6 is legal but absent from the search result: it must never win the
+    // fallback just because it happens to be first in the legal-move array.
+    const legal = ['a7a6', 'f6g8', 'e7e5']
+    expect(avoidRepetition(game, 'f6g8', legal, result)).toBe('e7e5')
+    expect(
+      avoidRepetition(game, 'f6g8', legal, {
+        ...result,
+        lines: [line('f6g8', 0)],
+      }),
+    ).toBe('f6g8')
   })
 
   test('a blunder rate of zero always plays the engine move', () => {

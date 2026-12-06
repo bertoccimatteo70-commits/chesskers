@@ -83,6 +83,12 @@ export class Engine {
       const fail = (error: Error) => {
         if (settled) return
         settled = true
+        // A failed worker must not poison every later search: drop it and let
+        // a retry build a fresh one.
+        this.worker?.terminate()
+        this.worker = null
+        this.readyPromise = null
+        this.handshake = null
         reject(error)
       }
       this.worker = new Worker(ENGINE_URL)
@@ -109,7 +115,7 @@ export class Engine {
         }
       }
       this.send('uci')
-      setTimeout(() => fail(new Error('Il motore non risponde.')), 20000)
+      setTimeout(() => fail(new Error('Il motore non risponde.')), 12000)
     })
     return this.readyPromise
   }
@@ -299,6 +305,8 @@ export class Engine {
     this.worker?.terminate()
     this.worker = null
     this.readyPromise = null
+    this.handshake = null
+    this.pending = null
     this.options.clear()
     this.drain = 0
   }
@@ -309,4 +317,10 @@ let shared: Engine | null = null
 export function engine(): Engine {
   shared ??= new Engine()
   return shared
+}
+
+/** Rebuild the worker after a load failure; the next search starts clean. */
+export function resetEngine(): void {
+  shared?.dispose()
+  shared = null
 }

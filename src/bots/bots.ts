@@ -40,7 +40,7 @@ export const BOTS: Bot[] = [
     style: 'beginner',
     voice: 'shy',
     avatar: '/bots/pippo.webp',
-    search: { movetime: 220, depth: 3, skill: 0, blunderRate: 0.34 },
+    search: { movetime: 350, depth: 4, skill: 0, blunderRate: 0.34 },
   },
   {
     id: 'nina',
@@ -50,7 +50,7 @@ export const BOTS: Bot[] = [
     style: 'beginner',
     voice: 'kind',
     avatar: '/bots/nina.webp',
-    search: { movetime: 260, depth: 4, skill: 2, blunderRate: 0.26 },
+    search: { movetime: 450, depth: 5, skill: 2, blunderRate: 0.26 },
   },
   {
     id: 'bruno',
@@ -60,7 +60,7 @@ export const BOTS: Bot[] = [
     style: 'aggressive',
     voice: 'cocky',
     avatar: '/bots/bruno.webp',
-    search: { movetime: 300, depth: 4, skill: 3, blunderRate: 0.2 },
+    search: { movetime: 550, depth: 6, skill: 3, blunderRate: 0.2 },
   },
   {
     id: 'zoe',
@@ -70,7 +70,7 @@ export const BOTS: Bot[] = [
     style: 'gambler',
     voice: 'cocky',
     avatar: '/bots/zoe.webp',
-    search: { movetime: 340, depth: 5, skill: 5, blunderRate: 0.13 },
+    search: { movetime: 650, depth: 7, skill: 5, blunderRate: 0.13 },
   },
   {
     id: 'orazio',
@@ -80,7 +80,7 @@ export const BOTS: Bot[] = [
     style: 'solid',
     voice: 'grim',
     avatar: '/bots/orazio.webp',
-    search: { movetime: 380, depth: 6, skill: 7, blunderRate: 0.09 },
+    search: { movetime: 750, depth: 8, skill: 7, blunderRate: 0.09 },
   },
   {
     id: 'vera',
@@ -90,7 +90,7 @@ export const BOTS: Bot[] = [
     style: 'positional',
     voice: 'kind',
     avatar: '/bots/vera.webp',
-    search: { movetime: 420, depth: 7, skill: 9, blunderRate: 0.06 },
+    search: { movetime: 850, depth: 9, skill: 9, blunderRate: 0.06 },
   },
   {
     id: 'kaito',
@@ -100,7 +100,7 @@ export const BOTS: Bot[] = [
     style: 'tactical',
     voice: 'nerdy',
     avatar: '/bots/kaito.webp',
-    search: { movetime: 480, depth: 8, skill: 11, blunderRate: 0.04 },
+    search: { movetime: 950, depth: 11, skill: 11, blunderRate: 0.04 },
   },
   {
     id: 'elsa',
@@ -110,7 +110,7 @@ export const BOTS: Bot[] = [
     style: 'solid',
     voice: 'kind',
     avatar: '/bots/elsa.webp',
-    search: { movetime: 560, depth: 10, skill: 13, blunderRate: 0.018 },
+    search: { movetime: 1100, depth: 12, skill: 13, blunderRate: 0.018 },
   },
   {
     id: 'marco',
@@ -120,7 +120,7 @@ export const BOTS: Bot[] = [
     style: 'positional',
     voice: 'grim',
     avatar: '/bots/marco.webp',
-    search: { movetime: 640, depth: 11, skill: 14, blunderRate: 0.012 },
+    search: { movetime: 1250, depth: 14, skill: 14, blunderRate: 0.012 },
   },
   {
     id: 'iris',
@@ -130,7 +130,7 @@ export const BOTS: Bot[] = [
     style: 'tactical',
     voice: 'nerdy',
     avatar: '/bots/iris.webp',
-    search: { movetime: 760, depth: 13, skill: 16, blunderRate: 0.004 },
+    search: { movetime: 1450, depth: 16, skill: 16, blunderRate: 0.004 },
   },
   {
     id: 'viktor',
@@ -141,7 +141,7 @@ export const BOTS: Bot[] = [
     style: 'engine',
     voice: 'grim',
     avatar: '/bots/viktor.webp',
-    search: { movetime: 900, depth: 15, skill: 18, blunderRate: 0 },
+    search: { movetime: 1650, depth: 18, skill: 18, blunderRate: 0 },
   },
   {
     id: 'ada',
@@ -152,7 +152,7 @@ export const BOTS: Bot[] = [
     style: 'engine',
     voice: 'nerdy',
     avatar: '/bots/ada.webp',
-    search: { movetime: 1150, depth: 17, skill: 20, blunderRate: 0 },
+    search: { movetime: 1900, depth: 20, skill: 20, blunderRate: 0 },
   },
 ]
 

@@ -43,7 +43,8 @@ public class MainActivity extends Activity {
     @Override
     protected void onCreate(Bundle state) {
         super.onCreate(state);
-        WebView.setWebContentsDebuggingEnabled(true);
+        // The inspector is deliberately off: this is a release WebView.
+        WebView.setWebContentsDebuggingEnabled(false);
 
         Window window = getWindow();
         window.setStatusBarColor(PAPER);

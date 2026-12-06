@@ -162,7 +162,7 @@ img {
   }
 
   .game-layout .board-with-eval {
-    width: min(100%, calc(100dvh - 232px));
+    width: min(100%, calc(100dvh - 190px));
     max-width: 100%;
     margin: 0 auto;
     gap: 5px;
@@ -361,5 +361,220 @@ img {
 
   .game-back {
     display: none;
+  }
+}
+
+/* ---------- in-app dialog ---------- */
+
+.dialog-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 120;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  background: rgba(20, 28, 22, 0.62);
+  backdrop-filter: blur(3px);
+  animation: dialog-fade 0.16s ease-out;
+}
+
+.dialog {
+  width: min(100%, 440px);
+  padding: 22px;
+  border: 1px solid var(--rule);
+  border-top: 3px solid var(--brass);
+  border-radius: 3px;
+  background: var(--paper);
+  color: var(--ink);
+  box-shadow: 0 24px 60px rgba(10, 18, 12, 0.35);
+  animation: dialog-rise 0.2s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.dialog h2 {
+  margin: 0 0 8px;
+  font-family: var(--serif);
+  font-size: 1.35rem;
+  line-height: 1.15;
+}
+
+.dialog-message {
+  margin: 0;
+  color: var(--ink-soft);
+  font-size: 0.9rem;
+  line-height: 1.5;
+}
+
+.dialog-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 20px;
+}
+
+.dialog-actions button {
+  min-height: 42px;
+}
+
+.dialog-danger {
+  color: var(--clay);
+  border-color: color-mix(in srgb, var(--clay) 55%, var(--rule));
+}
+
+.dialog-danger:hover {
+  background: color-mix(in srgb, var(--clay) 9%, transparent);
+}
+
+@keyframes dialog-fade {
+  from { opacity: 0; }
+}
+
+@keyframes dialog-rise {
+  from { opacity: 0; transform: translateY(10px) scale(0.985); }
+}
+
+:where(button, a, input, select, textarea):focus-visible {
+  outline: 2px solid var(--brass);
+  outline-offset: 2px;
+}
+
+/* Closed mobile sheet: visibility also removes its controls from tab order. */
+@media (max-width: 860px) {
+  .game-layout:not(.sheet-open) .side-panel {
+    visibility: hidden;
+    pointer-events: none;
+  }
+
+  .game-layout.sheet-open .side-panel {
+    visibility: visible;
+    pointer-events: auto;
+  }
+
+  .sheet-close {
+    width: 44px;
+    height: 44px;
+  }
+
+  .review-layout .board-with-eval {
+    width: 100%;
+    max-width: 100%;
+  }
+
+  .review-layout .board-column {
+    padding-bottom: 8px;
+  }
+
+  .review-layout .player-bar {
+    flex-wrap: nowrap;
+  }
+
+  .review-layout .player-bar .ghost.small {
+    flex: none;
+    max-width: 112px;
+    line-height: 1.15;
+    padding: 6px 8px;
+  }
+}
+
+@media (max-height: 620px) {
+  .game-layout .board-with-eval {
+    width: min(100%, calc(100dvh - 175px));
+  }
+}
+
+/* ---------- review error / summary ---------- */
+
+.review-error {
+  display: grid;
+  gap: 8px;
+  color: #6e2d20;
+  border-color: #c8917f;
+  background: #f7e9e2;
+}
+
+.review-error p {
+  margin: 0;
+  font-size: 0.8rem;
+}
+
+.review-error .primary {
+  margin-top: 2px;
+}
+
+.count {
+  padding: 2px 4px;
+  border-radius: 2px;
+}
+
+.accuracy-value {
+  color: var(--pine);
+  text-shadow: 0 1px 0 rgba(255, 255, 255, 0.5);
+}
+
+/* Small game-feel touches that do not change layout. */
+.result-card {
+  animation: dialog-rise 0.24s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.board-badge {
+  animation: badge-pop 0.28s cubic-bezier(0.2, 1.4, 0.4, 1);
+}
+
+@keyframes badge-pop {
+  from { opacity: 0; transform: scale(0.7); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dialog,
+  .dialog-backdrop,
+  .result-card,
+  .board-badge {
+    animation: none;
+  }
+}
+
+.material-edge {
+  font-family: var(--mono);
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: var(--pine);
+  border: 1px solid color-mix(in srgb, var(--pine) 35%, var(--rule));
+  background: color-mix(in srgb, var(--pine) 7%, transparent);
+  padding: 1px 5px;
+  border-radius: 2px;
+  font-variant-numeric: tabular-nums;
+}
+
+.player-bar.active .player-avatar {
+  box-shadow: 0 0 0 2px var(--brass), 0 0 18px color-mix(in srgb, var(--brass) 35%, transparent);
+}
+
+.player-bar.active .player-identity strong {
+  color: var(--pine);
+}
+
+.count b {
+  font-weight: 700;
+}
+
+.count-label {
+  font-family: var(--sans, sans-serif);
+  font-weight: 500;
+  font-size: 0.66rem;
+  letter-spacing: 0;
+  opacity: 0.85;
+}
+
+@media (max-width: 460px) {
+  .counts {
+    justify-content: flex-start;
+  }
+
+  .count {
+    font-size: 0.68rem;
+  }
+
+  .count-label {
+    font-size: 0.62rem;
   }
 }

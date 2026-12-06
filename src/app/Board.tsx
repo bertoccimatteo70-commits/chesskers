@@ -1,16 +1,8 @@
 import { useMemo, useRef, useState } from 'react'
 import { Chess, type Color, type PieceSymbol, type Square } from 'chess.js'
 import { Piece } from './Piece'
+import { useI18n } from '../i18n'
 import type { BoardTheme, PieceSet } from '../theme/themes'
-
-const names: Record<PieceSymbol, string> = {
-  p: 'pedone',
-  n: 'cavallo',
-  b: 'alfiere',
-  r: 'torre',
-  q: 'regina',
-  k: 're',
-}
 
 type Drag = {
   from: Square
@@ -55,6 +47,8 @@ export function Board({
   theme: BoardTheme
   pieces?: PieceSet
 }) {
+  const { t } = useI18n()
+  const pieceName = (type: PieceSymbol) => t(`piece.${type}`)
   const [selection, setSelection] = useState<Square | null>(null)
   const [drag, setDrag] = useState<Drag | null>(null)
   const [promotion, setPromotion] = useState<{ from: Square; to: Square } | null>(null)
@@ -129,6 +123,9 @@ export function Board({
       .filter((move) => move.to === to)
     if (!matching.length) return
     setSelection(null)
+    // A short tick is the only feedback the board needs on a phone; it is a
+    // no-op on desktop and does not require an audio asset.
+    navigator.vibrate?.(6)
     if (matching.some((move) => move.promotion)) setPromotion({ from, to })
     else onMove(from, to)
   }
@@ -172,7 +169,7 @@ export function Board({
         ref={root}
         className="chess-board"
         role="group"
-        aria-label="Scacchiera"
+        aria-label={t('board.label')}
         onPointerMove={(event) => {
           if (!drag) return
           setDrag({
@@ -208,7 +205,9 @@ export function Board({
                 selected === square ? 'selected' : ''
               } ${inCheck === square ? 'in-check' : ''}`}
               aria-label={`${square}${
-                piece ? ` ${piece.color === 'w' ? 'bianco' : 'nero'} ${names[piece.type]}` : ''
+                piece
+                  ? ` ${piece.color === 'w' ? t('game.white') : t('game.black')} ${pieceName(piece.type)}`
+                  : ''
               }`}
               aria-pressed={selected === square}
               onPointerDown={(event) => {
@@ -300,13 +299,13 @@ export function Board({
         )}
 
         {promotion && (
-          <div className="promotion-backdrop" role="dialog" aria-label="Promozione" aria-modal="true">
+          <div className="promotion-backdrop" role="dialog" aria-label={t('board.promotion')} aria-modal="true">
             <div className="promotion-choices">
               {(['q', 'r', 'b', 'n'] as PieceSymbol[]).map((type) => (
                 <button
                   autoFocus={type === 'q'}
                   key={type}
-                  aria-label={`Promuovi a ${names[type]}`}
+                  aria-label={t('board.promoteTo', { piece: pieceName(type) })}
                   onClick={() => {
                     onMove(promotion.from, promotion.to, type)
                     setPromotion(null)
@@ -316,7 +315,7 @@ export function Board({
                 </button>
               ))}
               <button className="promotion-cancel" onClick={() => setPromotion(null)}>
-                Annulla
+                {t('common.cancel')}
               </button>
             </div>
           </div>

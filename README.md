@@ -2,18 +2,19 @@
 
 Scacchi nel browser contro dodici bot, con reazioni, revisione completa di ogni partita e salvataggio locale. Nessun account, nessun server, nessuna telemetria: tutto gira nel tuo browser.
 
-Questa è la **fetta giocabile v0.1.0**. Lezioni, puzzle, tornei, spettatori e chat in tempo reale arriveranno in una versione successiva.
+Questa è la **fetta giocabile v0.1.2**. Lezioni, puzzle, tornei, spettatori e chat in tempo reale arriveranno in una versione successiva.
 
 ## Cosa c'è dentro
 
 - **Scacchiera** responsive con trascinamento e tap-to-move, promozione (anche sotto-promozione), arrocco, en passant, stallo, ripetizione, regola delle 50 mosse e materiale insufficiente. Regole con [chess.js](https://github.com/jhlywa/chess.js).
 - **Dodici bot** da 400 a 3400, ognuno con nome, codice paese, stile, avatar generato, battute in italiano e inglese e una forza misurata (vedi sotto).
-- **Quattro schermate separate**: la scala dei bot, la scheda dell'avversario prima di iniziare, il profilo con rating e bilancio, le impostazioni a schede. Niente pagina unica che mescola tutto.
+- **Quattro schermate separate** con barra inferiore: la scala dei bot, la scheda dell'avversario prima di iniziare, il profilo con rating e bilancio, le impostazioni a schede. La pagina non scorre: scorre solo il contenuto, e la partita usa tutto lo schermo con il pannello mosse a scomparsa.
+- **Si comporta come un'app**: viewport fisso, barra inferiore, tasto Back che torna indietro e chiede conferma prima di lasciare una partita in corso, portrait bloccato nell'APK, zoom e menu di pressione lunga disattivati nel WebView, conferme in-app (niente `window.confirm`, che Android sopprime).
 - **Reazioni**: il bot commenta i tuoi errori e le tue trovate, quattro frasi rapide al posto delle emoji, badge in tempo reale sulla mossa appena giocata, barra di valutazione.
-- **Revisione completa** dopo la partita: dieci classificazioni (Brillante, Grande, Migliore, Ottima, Buona, Teoria, Imprecisione, Errore, Errore grave, Occasione persa), precisione in percentuale, grafico della valutazione, mossa migliore suggerita con freccia sulla scacchiera, navigazione mossa per mossa con le frecce della tastiera.
+- **Revisione Stockfish trasparente**: motore, profondità, posizioni e tempo usati, perdita in pedoni per ogni mossa, linea migliore in notazione SAN. Dieci classificazioni (Brillante, Grande, Migliore, Ottima, Buona, Teoria, Imprecisione, Errore, Errore grave, Occasione persa), precisione in percentuale, grafico della valutazione, mossa migliore suggerita con freccia sulla scacchiera, navigazione mossa per mossa con le frecce della tastiera.
 - **Budget di analisi esplicito**: Veloce (400 ms e profondità 16 per posizione, massimo 60 s) o Approfondita (1,2 s e profondità 20, massimo 180 s), con barra di avanzamento, tempo rimanente stimato, **Annulla** e ripresa dalla cache. Su dispositivi lenti l'analisi si riduce da sola.
 - **Salvataggio locale**: partite, revisioni, Elo e impostazioni restano sul dispositivo. Esportazione PGN. Cache delle valutazioni in IndexedDB.
-- **Elo locale** con andamento, serie di vittorie e statistiche.
+- **Elo locale a media di prestazioni**: ogni partita vale una prestazione contro l'avversario e il rating è la media pesata delle partite, non un +1 contro un principiante. Andamento, serie di vittorie, media prestazioni e statistiche.
 - **Italiano e inglese**, tre temi scacchiera (verde classico, noce, ardesia), due set di pezzi originali.
 - **Nessun audio**, per scelta.
 
@@ -43,9 +44,9 @@ Con `npm run dev` (o aggiungendo `?debug=1` all'indirizzo) compare **Impostazion
 
 ## APK Android (per provare l'app sul telefono)
 
-`apk/chesskers-0.1.0.apk` è l'app compilata dal build web dentro un wrapper WebView minimo, firmata con una chiave di debug e senza permesso di rete: funziona offline come nel browser. Richiede Android 7.0 (API 24) o superiore e l'installazione da origini sconosciute.
+`apk/chesskers-0.1.2.apk` è l'app compilata dal build web dentro un wrapper WebView minimo, firmata con una chiave di debug e senza permesso di rete: funziona offline come nel browser. Richiede Android 7.0 (API 24) o superiore e l'installazione da origini sconosciute. L'APK contiene solo codice e asset reali: non viene gonfiato con file di riempimento.
 
-L'APK della release **v0.1.0** viene compilato da GitHub Actions (`.github/workflows/android-apk.yml`) e allegato alla pagina della release insieme al suo `sha256`: si scarica da là, senza passare da un link in chat. Il workflow parte quando la release viene pubblicata o a mano (`workflow_dispatch`) con il tag da compilare.
+L'APK della release **v0.1.2** viene compilato da GitHub Actions (`.github/workflows/android-apk.yml`) e allegato alla pagina della release insieme al suo `sha256`: si scarica da là, senza passare da un link in chat. Il workflow parte quando la release viene pubblicata o a mano (`workflow_dispatch`) con il tag da compilare.
 
 Per ricostruirlo servono JDK 17 e gli Android SDK command line tools (`build-tools;34.0.0` e `platforms;android-34`):
 

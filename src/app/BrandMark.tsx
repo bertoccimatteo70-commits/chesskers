@@ -1,13 +1,20 @@
 /** The knight mark used in the header, the favicon and the Android icon. */
-export function BrandMark({ size = 30 }: { size?: number }) {
+export function BrandMark({
+  size = 30,
+  decorative = false,
+}: {
+  size?: number
+  decorative?: boolean
+}) {
   return (
     <svg
       className="brand-mark"
       width={size}
       height={size}
       viewBox="0 0 64 64"
-      role="img"
-      aria-label="Chesskers"
+      role={decorative ? undefined : 'img'}
+      aria-label={decorative ? undefined : 'Chesskers'}
+      aria-hidden={decorative ? true : undefined}
     >
       <rect width="64" height="64" rx="6" fill="var(--brand-bg, #1e4433)" />
       <g fill="none" stroke="var(--brand-ink, #eef0e7)" strokeWidth="2.4" strokeLinejoin="round">

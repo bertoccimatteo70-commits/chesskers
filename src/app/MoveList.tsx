@@ -1,4 +1,5 @@
 import type { Color } from 'chess.js'
+import { useI18n } from '../i18n'
 import { CLASS_META, type MoveClass } from '../review/classify'
 
 export type ClassByPly = Record<number, MoveClass>
@@ -18,6 +19,7 @@ export function MoveList({
   onSelect?: (ply: number) => void
   label: string
 }) {
+  const { t } = useI18n()
   const rows: { number: number; white: string | null; black: string | null }[] = []
   for (let index = 0; index < sans.length; index += 2) {
     rows.push({
@@ -27,10 +29,10 @@ export function MoveList({
     })
   }
   return (
-    <div className="move-list" aria-label={label}>
+    <div className="move-list" role="list" aria-label={rows.length ? t('game.moves') : label}>
       {rows.length === 0 && <p className="muted small">{label}</p>}
       {rows.map((row) => (
-        <div className="move-row" key={row.number}>
+        <div className="move-row" role="listitem" key={row.number}>
           <span className="move-number">{row.number}.</span>
           {(['w', 'b'] as Color[]).map((color) => {
             const ply = (row.number - 1) * 2 + (color === 'w' ? 0 : 1)
@@ -50,7 +52,12 @@ export function MoveList({
               >
                 <span>{san}</span>
                 {meta && (
-                  <i className="move-badge" style={{ color: meta.color }} title={cls}>
+                  <i
+                    className="move-badge"
+                    style={{ color: meta.color }}
+                    title={t(`cls.${cls}`)}
+                    aria-label={t(`cls.${cls}`)}
+                  >
                     {meta.symbol}
                   </i>
                 )}
