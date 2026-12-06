@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       payload:
-        description: Base64 gzip tarball of the release source
+        description: Base64 gzip patch of the release source
         required: true
 
 permissions:
@@ -19,14 +19,14 @@ jobs:
           ref: main
           fetch-depth: 0
 
-      - name: Apply the bundle on main
+      - name: Apply the patch on main
         env:
           BUNDLE: ${{ inputs.payload }}
         run: |
           set -euo pipefail
-          printf '%s' "$BUNDLE" | base64 -d > /tmp/chesskers-src.tar.gz
-          tar -tzf /tmp/chesskers-src.tar.gz > /dev/null
-          tar -xzf /tmp/chesskers-src.tar.gz -C .
+          printf '%s' "$BUNDLE" | base64 -d > /tmp/chesskers-release.patch.gz
+          gzip -dc /tmp/chesskers-release.patch.gz > /tmp/chesskers-release.patch
+          git apply --whitespace=nowarn /tmp/chesskers-release.patch
           rm .github/workflows/apply-source-bundle.yml
           git config user.name "Chesskers release bot"
           git config user.email "actions@users.noreply.github.com"
