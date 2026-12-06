@@ -3,23 +3,12 @@ name: Apply source bundle
 on:
   workflow_dispatch:
     inputs:
-      part:
-        description: One base64 chunk of the gzipped release patch
+      url:
+        description: HTTPS URL of the gzipped release patch
         required: true
-      index:
-        description: Chunk number (1-5)
-        required: true
-      final:
-        description: Set to true only on the last chunk
-        required: true
-        default: "false"
 
 permissions:
   contents: write
-
-concurrency:
-  group: release-source-bundle
-  cancel-in-progress: false
 
 jobs:
   apply:
@@ -30,30 +19,16 @@ jobs:
           ref: main
           fetch-depth: 0
 
-      - name: Stage chunk
-        if: inputs.final != 'true'
+      - name: Apply the release patch
         env:
-          PART: ${{ inputs.part }}
-          INDEX: ${{ inputs.index }}
+          BUNDLE_URL: ${{ inputs.url }}
         run: |
           set -euo pipefail
-          mkdir -p .release
-          printf '%s' "$PART" > ".release/chunk-$INDEX"
-          git config user.name "Chesskers release bot"
-          git config user.email "actions@users.noreply.github.com"
-          git add .release
-          git commit -m "Stage release payload $INDEX"
-          git push origin HEAD:main
-
-      - name: Apply complete payload
-        if: inputs.final == 'true'
-        run: |
-          set -euo pipefail
-          cat .release/chunk-* > /tmp/chesskers-release.b64
-          base64 -d /tmp/chesskers-release.b64 > /tmp/chesskers-release.patch.gz
+          curl -fsSL --retry 3 --max-time 120 "$BUNDLE_URL" -o /tmp/chesskers-release.patch.gz
+          gzip -t /tmp/chesskers-release.patch.gz
           gzip -dc /tmp/chesskers-release.patch.gz > /tmp/chesskers-release.patch
           git apply --whitespace=nowarn /tmp/chesskers-release.patch
-          rm -rf .release .github/workflows/apply-source-bundle.yml
+          rm .github/workflows/apply-source-bundle.yml
           git config user.name "Chesskers release bot"
           git config user.email "actions@users.noreply.github.com"
           git add -A
